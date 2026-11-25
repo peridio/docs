@@ -52,6 +52,8 @@ On AGX Orin the `rootfs` and `boot` artifacts go to `APP`/`APP_b` and `A_kernel`
 
 The bootloader and device tree are therefore not part of an A/B slot on every board. Check your board's manifest on your release before assuming either way.
 
+On Jetson AGX Orin an OS update does not write the kernel device tree or the QSPI bootloader, because neither is in the board's `update.os_artifacts`. A device tree change reaches a device by reflashing it, which means provisioning the device again. See [Device tree overlays](/developer-reference/device-tree-overlays) for what that means when you add an overlay.
+
 ### Update flow
 
 1. **Download** - The update payload is fetched while the active system continues running. Metadata and per-file hashes are checked as described in [What is verified](#what-is-verified).
