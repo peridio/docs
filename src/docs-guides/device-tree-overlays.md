@@ -325,6 +325,31 @@ This behaviour was measured on one AGX Orin dev kit with one BSP release, by rea
 
 :::
 
+### Overlays on a carrier that supplies its own device tree {#jetson-carrier-merge}
+
+A carrier extension can ship its own device tree in the carrier slot (the `carrier-bsp/` directory the extension contributes). The flash then writes the carrier's tree, not the stock BSP's, so the hook merges your overlays into the tree the carrier selects. There are two shapes:
+
+- **Shape A:** the carrier slot ships a file named like the base DTB and does not redirect. The hook merges into the carrier's copy and publishes the result under the base name.
+- **Shape B:** `carrier.env` in the carrier slot sets `CARRIER_ENV_DTBFILE` to another tree. The hook merges into that tree and publishes the result under that name. The tree is looked up in the carrier slot first and in the stock BSP second.
+
+A carrier slot with only unrelated files, or no carrier at all, merges into the stock base tree as described above.
+
+The hook refuses three carrier setups rather than guess, because a wrong guess merges into a tree the flash never writes. Each fails the build with the prefix `[ERROR] device-tree-overlay-deliver (tegra):` and nothing is merged:
+
+- The slot ships the base DTB and also sets `CARRIER_ENV_DTBFILE` to a different tree. The message ends `two different trees are selected, so there is no safe tree to merge into. Keep either the file or the redirect`. Keep one of the two.
+- `CARRIER_ENV_DTBFILE` names a tree that exists neither in the carrier slot nor in the stock BSP. The message ends `the tree the flash writes cannot be found, so nothing is merged`.
+- `CARRIER_ENV_DTBFILE` is not a plain file name: empty, containing `/`, or `.` or `..`. The message ends `the tree the flash writes cannot be identified, so nothing is merged`.
+
+When a carrier slot decided the tree, the build log line names it:
+
+```text
+device-tree-overlay-deliver: delivered 2 overlay(s) merged into <name> from carrier slot <dir> for <platform>: <overlay names>
+```
+
+Without a carrier slot the line has no `from carrier slot` part. Check the slot directory in that line when a merged overlay does not show up on the board: it is the directory the hook read the tree from.
+
+This behavior is on the `wrynose` branch of `meta-avocado`, in release 2026, from commit `64ef7039`.
+
 ## Unsupported targets
 
 Declaring an overlay on a target whose BSP ships no delivery hook is a **hard error**, not a silent skip:
