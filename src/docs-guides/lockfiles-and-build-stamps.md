@@ -181,6 +181,18 @@ This removes the entire `.stamps` directory inside the SDK container volume. The
 
 `avocado clean --stamps --unlock` is the heaviest reset short of `avocado clean` removing the container volume entirely — it nukes both subsystems' state for the target but leaves your sources and the SDK image alone.
 
+## .avocado-state belongs to one checkout {#avocado-state-is-per-checkout}
+
+This section describes avocado-cli 1.2.0, checked on the same machine.
+
+`.avocado-state` is a JSON file in the project directory. It records the name of the project's Docker volume (`volume_name`), the project's source path (`source_path`) and the container tool. The volume holds the SDK, the sysroots and the build stamps, so the file ties a directory to that volume. The `.gitignore` that `avocado init` generates lists `.avocado-state`.
+
+Copying a project directory together with `.avocado-state` does not give the copy its own volume. In a copy made with `cp -a`, `avocado install` and `avocado build` both exited 0 and reported the original's sysroots and images as up to date. The copy's `.avocado-state` still named the original's volume and source path, and the number of `avo-` volumes stayed the same. Work in the copy and the original then runs against one volume.
+
+Do not copy `.avocado-state` and do not commit it. In a copied tree, delete the copy's `.avocado-state` before the first command. The next `avocado install` creates a new volume and writes a new `.avocado-state` with the copy's own path, and it bootstraps that volume from scratch.
+
+If `.avocado-state` names a volume that does not exist, the commands do not behave alike. `avocado build` exited 1 and told the user to run `avocado sdk install`. `avocado install` created a volume with that name and exited 0.
+
 ## See also
 
 - [`avocado unlock`](/developer-reference/avocado-cli/commands#avocado-unlock) — full flag reference.
