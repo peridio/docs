@@ -433,3 +433,21 @@ This sideloading workflow enables rapid iteration during development:
 5. **Repeat** as needed
 
 This approach is significantly faster than reflashing SD cards and allows you to iterate quickly while developing and testing your embedded Linux applications.
+
+## What a deploy changes {#what-deploy-changes}
+
+This section describes avocado-cli 1.2.0. The table says what each way of getting a build onto a device writes, so you can tell whether a change needs a deploy, an OS update or a provision.
+
+| Change delivered by      | Extension images and runtime manifest | Root filesystem                                                                    | Kernel                                                                | Kernel device tree (Jetson) | QSPI bootloader (Jetson) | Runtime `var_files`  | Other `/var` data              |
+| ------------------------ | ------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------- | ------------------------ | -------------------- | ------------------------------ |
+| `avocado deploy`         | Added                                 | Only when the runtime carries a changed OS bundle, as in the next row              | Only when the runtime carries a changed OS bundle, as in the next row | No                          | No                       | No, the copy is kept | Not touched                    |
+| OS update (an OS bundle) | Delivered with the runtime            | Written to the inactive slot (`APP` or `APP_b` on AGX Orin), active after a reboot | Written to the inactive slot (`A_kernel` or `B_kernel` on AGX Orin)   | No                          | No                       | No                   | Not touched                    |
+| `avocado provision`      | Written with the image                | Written                                                                            | Written                                                               | Written                     | Rewritten                | Written              | Not kept, the medium is erased |
+
+`avocado deploy` runs `avocadoctl runtime add` on the device against a TUF repository the CLI hosts. The runtime manifest names an OS bundle. When the build produced a new OS bundle, the device fetched it during the deploy. When the OS bundle was unchanged, the device fetched only the metadata, the manifest and the new extension images, and a new extension on a running qemux86-64 VM was added and merged without a reboot.
+
+On Jetson AGX Orin, an OS update writes only the root filesystem and kernel slots, because the board's `update.os_artifacts` names only `rootfs` (`APP`, `APP_b`) and `boot` (`A_kernel`, `B_kernel`). A kernel device tree change reaches the device by reflashing it, and so does anything in the QSPI bootloader: the Jetson provision asks for confirmation because it rewrites the QSPI firmware and erases the selected medium. See [Device tree overlays](/developer-reference/device-tree-overlays) for the overlay case.
+
+Runtime `var_files` are copied into the `/var` image when you run `avocado build` and reach a device only through `avocado provision`. To check, a build was provisioned with `var_files` source `seed/seed.txt` holding `seed-v2`, and the device copy at `/var/lib/seed/seed.txt` had SHA-256 `74445933dd43`. After the source file was changed to `seed-v3` (SHA-256 `ca2490ff0fd3`), `avocado build` and `avocado deploy dev` both exited 0 and reported "Runtime added successfully". The device copy still had `74445933dd43`, and it still did after a reboot.
+
+The reboot step of an OS update was not exercised for this guide. On the qemux86-64 test VM the deploy of a changed OS bundle stopped at slot activation because the image has no `efibootmgr`, and the device stayed on its first root filesystem slot.

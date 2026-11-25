@@ -57,7 +57,7 @@ Each entry has two fields:
 
 `dest` is always a directory: the source file or directory is copied into it under its own name, and directories are copied recursively. Above, `config/myapp` lands at `/var/lib/myapp/` and `certs/device.pem` at `/var/lib/myapp/certs/device.pem`. A `dest` that names the file itself (`dest: lib/myapp/certs/device.pem`) creates a directory of that name with the file inside it.
 
-The copies are owned by root, whatever their owner in your source tree, and files already in `dest` keep their owners.
+The copies are owned by root, whatever their owner in your source tree, and files already in `dest` keep their owners. Runtime `var_files` content reaches a device only when it is provisioned, as [What a deploy changes](/developer-reference/sideloading#what-deploy-changes) shows.
 
 Seeded files are part of the var partition image that `avocado provision` writes. The device-side update code (`avocadoctl`) does not copy `var_files`, so a changed `var_files` entry does not reach a device that is already provisioned.
 
