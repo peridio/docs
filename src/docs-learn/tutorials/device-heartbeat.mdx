@@ -151,7 +151,7 @@ Each field has one job:
 - `types`: a `sysext` (system extension) provides system-level files such as the script and the unit under `/usr`. A `confext` (configuration extension) provides configuration files such as `/etc/heartbeat.conf`. The heartbeat extension carries files of both kinds, so it is both.
 - `version`: the extension's version.
 - `overlay`: the directory, relative to the project, whose files are overlaid onto the root filesystem.
-- `enable_services`: the systemd services to enable when the extension is active. The service must be available in the extension or the base system. Here it ships in the overlay.
+- `enable_services`: the systemd services to enable when the extension is active. List a unit the extension ships, or an instance of a template unit it ships (`worker@a.service` when the overlay carries `worker@.service`). In avocado-cli 1.2.0, `avocado ext build` fails when a listed unit exists only in the root filesystem (for example `serial-getty@ttyS0.service`), and when the unit file has no `WantedBy=` or `RequiredBy=` in its `[Install]` section. Here the unit ships in the overlay.
 - `on_merge`: commands that run when the extension is merged onto the system. Restarting the service here means a new version of the extension takes effect without a reboot.
 - `on_unmerge`: commands that run when the extension is removed. Here they stop the service.
 
