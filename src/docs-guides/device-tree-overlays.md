@@ -262,7 +262,7 @@ With both halves, the declaration is the only variable that can explain the diff
 
 Tegra has nowhere to put a loose `.dtbo`. The flashed partition set has no DTBO partition and the ESP carries only the bootloader.
 
-The Tegra flash variables do carry overlay lists (`BOOTCONTROL_OVERLAYS`, `PLUGIN_MANAGER_OVERLAYS`). They are not inert: when `initrd-flash` signs at flash time, the flash helper passes them to tegraflash as `--overlay_dtb`, bootcontrol list first. The hook does not add to them. What the bootloader does with those overlays at boot has not been verified on hardware for this page, so this page does not describe it.
+The Tegra flash variables do carry overlay lists (`BOOTCONTROL_OVERLAYS`, `PLUGIN_MANAGER_OVERLAYS`). They are not inert: when `initrd-flash` signs at flash time, the flash helper passes them to tegraflash as `--overlay_dtb`, bootcontrol list first, and on the AGX Orin dev kit UEFI applies them to the kernel device tree on every boot. See [Overlays UEFI applies at every boot](#jetson-boot-time-overlays). The hook does not add to them.
 
 The hook delivers your declared overlays another way: it merges the declared overlays into the board's base DTB at build time with `fdtoverlay` and publishes the merged tree as the stone manifest's `storage_devices.rootdisk.images.dtb`. That merged DTB is what gets flashed.
 
@@ -273,6 +273,59 @@ Two consequences:
 **Declaration order is load-bearing.** `fdtoverlay` applies overlays in the order declared, so an overlay targeting a node that an earlier overlay created must come after it.
 
 The base DTB is selected by the `DTBFILE` the BSP records, because a real Tegra BSP ships one base DTB per module SKU - five on an Orin Nano dev kit. You do not choose it; the board's own flash configuration does.
+
+### Overlays UEFI applies at every boot {#jetson-boot-time-overlays}
+
+The device tree in the `kernel-dtb` partition is the tree you flashed, not necessarily the tree the kernel boots with. On the AGX Orin dev kit, UEFI's plugin manager applies the overlays named in `BOOTCONTROL_OVERLAYS` and then those in `PLUGIN_MANAGER_OVERLAYS` to the tree it loads from that partition, on every boot. A later overlay wins on a node that both touch, and no build or flash step reports it when an overlay changes a property you set.
+
+The default `PLUGIN_MANAGER_OVERLAYS` list for the AGX Orin begins with NVIDIA's devkit `tegra234-p3737-0000+p3701-0000-dynamic.dtbo`. Its six `fragment-camera*` fragments carry no `ids` list, so nothing restricts them to a particular board. The four board-revision fragments in the same file do carry one. A project that replaces the kernel device tree for a carrier board can therefore find camera properties it set changed at boot, with no error.
+
+On an AGX Orin dev kit (module `p3701-0005`) running the Avocado OS 2026.79 BSP (L4T 39.2.1), a flashed device tree with a camera carrier merged in read back differently from the live tree:
+
+| Property                                 | DTB read from `kernel-dtb`    | Live (`/sys/firmware/fdt`)                       |
+| ---------------------------------------- | ----------------------------- | ------------------------------------------------ |
+| `/tegra-capture-vi` `num-channels`       | `52`                          | `2`                                              |
+| `/bus@0/i2c@3180000/tca9546@70` `status` | `okay`                        | `disabled`                                       |
+| Nodes under `/bus@0/i2c@3180000`         | `tca9546@70`, `prod-settings` | also `tca9548@70`, `tca9548@77` and `tca6408@21` |
+
+Some CSI endpoint `bus-width` values also changed from `2` to `4`. Replaying `BOOTCONTROL_OVERLAYS` and the first three entries of `PLUGIN_MANAGER_OVERLAYS` (the dynamic, carveouts and OP-TEE overlays) onto the flashed device tree with `fdtoverlay` reproduces each of these changes.
+
+Leave the four `tegra234-p3737-camera-*` overlays at the end of the list out of such a replay. Each carries a `board_config` `ids` list that did not match the board's `/chosen/ids`, and the live tree shows none of their changes: `num-channels` stays `2` and the mux stays disabled. `fdtoverlay` ignores `ids` and applies them anyway, which ends at `num-channels` `1` with the mux enabled.
+
+#### See the lists
+
+The two lists are the `BOOTCONTROL_OVERLAYS=` and `PLUGIN_MANAGER_OVERLAYS=` lines in the `flashvars` file of the BSP's `tegraflash-bsp` directory in the provisioning bundle. Overlays apply in that order, bootcontrol list first.
+
+#### Control the list
+
+Two controls exist today, and the BSP's `stone-provision-tegraflash.sh` honours both:
+
+- `CARRIER_FV_PLUGIN_MANAGER_OVERLAYS="a.dtbo,b.dtbo"` in the carrier's `carrier.env` rewrites the `PLUGIN_MANAGER_OVERLAYS=` line in `flashvars`. Use the comma-separated form the existing line uses. The script prints a warning and skips the rewrite when the line does not exist.
+- A `.dtbo` with the same name in the carrier slot replaces that overlay in the build directory, the same filename shadowing that replaces the base DTB.
+
+When you build the BSP yourself, `TEGRA_PLUGIN_MANAGER_OVERLAYS` in a machine configuration sets the same list. meta-avocado's `avocado-icam-540.conf` sets it to `tegra234-carveouts.dtbo tegra-optee.dtbo` to drop the dynamic overlay while keeping the non-camera overlays.
+
+A user who trimmed the list and shipped a copy of the dynamic overlay without its `fragment-camera*` fragments reported, on a booted board, `num-channels` `52`, both `tca9546@70` muxes `okay` and 30 of 30 frames on all ten camera nodes. That run was not performed here.
+
+#### Confirm on the board
+
+Copy the live tree off the board and read it next to the DTB you staged:
+
+```bash
+# on the board
+cp /sys/firmware/fdt /tmp/live-fdt.dtb
+# on the host, once for each file
+fdtget -t u live-fdt.dtb /tegra-capture-vi num-channels
+fdtget -t u staged.dtb /tegra-capture-vi num-channels
+```
+
+A property that differs between the two was changed after you flashed.
+
+:::note What is established
+
+This behaviour was measured on one AGX Orin dev kit with one BSP release, by reading the device tree back from the `kernel-dtb` partition and from `/sys/firmware/fdt` and by replaying the lists offline. UEFI's source was not read, and other boards and BSP releases were not checked.
+
+:::
 
 ## Unsupported targets
 
