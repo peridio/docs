@@ -260,9 +260,11 @@ With both halves, the declaration is the only variable that can explain the diff
 
 ### Jetson (Tegra)
 
-Tegra has nowhere to put a loose `.dtbo`. The flashed partition set has no DTBO partition, the ESP carries only the bootloader, and the overlay lists that do exist in the Tegra flash variables are read by the classic `flash.sh` path - not by the `initrd-flash` flow Avocado uses, which consumes binaries already signed at build time. Anything written to those lists is inert.
+Tegra has nowhere to put a loose `.dtbo`. The flashed partition set has no DTBO partition and the ESP carries only the bootloader.
 
-So the hook merges the declared overlays into the board's base DTB at build time with `fdtoverlay` and publishes the merged tree as the stone manifest's `storage_devices.rootdisk.images.dtb`. That merged DTB is what gets flashed.
+The Tegra flash variables do carry overlay lists (`BOOTCONTROL_OVERLAYS`, `PLUGIN_MANAGER_OVERLAYS`). They are not inert: when `initrd-flash` signs at flash time, the flash helper passes them to tegraflash as `--overlay_dtb`, bootcontrol list first. The hook does not add to them. What the bootloader does with those overlays at boot has not been verified on hardware for this page, so this page does not describe it.
+
+The hook delivers your declared overlays another way: it merges the declared overlays into the board's base DTB at build time with `fdtoverlay` and publishes the merged tree as the stone manifest's `storage_devices.rootdisk.images.dtb`. That merged DTB is what gets flashed.
 
 Two consequences:
 
