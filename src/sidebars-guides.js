@@ -54,6 +54,7 @@ const sidebars = {
         'seeding-var',
         'customizing-rootfs-initramfs',
         'lockfiles-and-build-stamps',
+        'out-of-tree-kernel-modules',
         'jetson-known-traps',
       ],
     },
