@@ -40,7 +40,7 @@ kernel:
   version: '6.8.12-l4t-r39.2.1-1021.21'
 ```
 
-A runtime's own `kernel:` block replaces the top-level one, so repeat the block under the runtime if you set `cmdline_extra` there, as in the next sections. See [How package and version select a kernel](/developer-reference/custom-kernel#kernel-package-and-version).
+Keep the top-level block, which governs the rootfs, initramfs and extension sysroots, and repeat it under the runtime if you set `cmdline_extra` there, as in the next sections. See [How package and version select a kernel](/developer-reference/custom-kernel#kernel-package-and-version).
 
 :::caution Do not use a glob
 

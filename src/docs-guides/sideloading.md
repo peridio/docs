@@ -468,7 +468,7 @@ This subsection comes from reading the avocado-cli 1.2.0 source. It was not run 
 
 When `server_key` is the signing key's own public key, one key holds every role and a local deploy verifies.
 
-**`--connect-sign`.** The CLI sends the artifact hashes to Connect's `sign-for-deploy` endpoint and writes the metadata Connect returns instead of signing locally. It needs a saved Connect login (`avocado login`; `AVOCADO_CONNECT_TOKEN` alone is not read for signing), `connect.org`, and a local signing key, because a build without one has no `root.json` and the deploy stops during hash collection. The help text says to use it for a device that has received a Connect OTA update.
+**`--connect-sign`.** The CLI sends the artifact hashes to Connect's `sign-for-deploy` endpoint and writes the metadata Connect returns instead of signing locally. It needs a saved Connect login (`avocado login`; `AVOCADO_CONNECT_TOKEN` alone is not read for signing), `connect.org`, and a local signing key, because a build without one has no `root.json` and the deploy stops during hash collection. The help text says to use it for a device that has received a Connect OTA update. For the Connect side, see [Signing and trust](/developer-reference/avocado-connect-api/signing-trust) and [Code signing](/avocado-connect/code-signing).
 
 **A local deploy to a Connect device.** When `server_key` differs from the signing key, the CLI warns at build time that the device rejects a plain local deploy, and at deploy time that it may. That is the CLI's own statement. Whether a device rejects such a deploy was not tested.
 

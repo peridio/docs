@@ -276,7 +276,7 @@ The base DTB is selected by the `DTBFILE` the BSP records, because a real Tegra 
 
 ### Overlays UEFI applies at every boot {#jetson-boot-time-overlays}
 
-The device tree in the `kernel-dtb` partition is the tree you flashed, not necessarily the tree the kernel boots with. On the AGX Orin dev kit, UEFI's plugin manager applies the overlays named in `BOOTCONTROL_OVERLAYS` and then those in `PLUGIN_MANAGER_OVERLAYS` to the tree it loads from that partition, on every boot. A later overlay wins on a node that both touch, and no build or flash step reports it when an overlay changes a property you set.
+The device tree in the `kernel-dtb` partition is the tree you flashed, not necessarily the tree the kernel boots with. On the AGX Orin dev kit, UEFI's plugin manager applies the overlays named in `BOOTCONTROL_OVERLAYS` and then those in `PLUGIN_MANAGER_OVERLAYS` to the tree it loads from that partition, on every boot. In the offline replay a later overlay won on a node that both touched, and no build or flash step reports it when an overlay changes a property you set.
 
 The default `PLUGIN_MANAGER_OVERLAYS` list for the AGX Orin begins with NVIDIA's devkit `tegra234-p3737-0000+p3701-0000-dynamic.dtbo`. Its six `fragment-camera*` fragments carry no `ids` list, so nothing restricts them to a particular board. The four board-revision fragments in the same file do carry one. A project that replaces the kernel device tree for a carrier board can therefore find camera properties it set changed at boot, with no error.
 
@@ -288,7 +288,7 @@ On an AGX Orin dev kit (module `p3701-0005`) running the Avocado OS 2026.79 BSP 
 | `/bus@0/i2c@3180000/tca9546@70` `status` | `okay`                        | `disabled`                                       |
 | Nodes under `/bus@0/i2c@3180000`         | `tca9546@70`, `prod-settings` | also `tca9548@70`, `tca9548@77` and `tca6408@21` |
 
-Some CSI endpoint `bus-width` values also changed from `2` to `4`. Replaying `BOOTCONTROL_OVERLAYS` and the first three entries of `PLUGIN_MANAGER_OVERLAYS` (the dynamic, carveouts and OP-TEE overlays) onto the flashed device tree with `fdtoverlay` reproduces each of these changes.
+The count of `bus-width = <4>` properties also differed (3 in the flashed tree, 9 live). Replaying `BOOTCONTROL_OVERLAYS` and the first three entries of `PLUGIN_MANAGER_OVERLAYS` (the dynamic, carveouts and OP-TEE overlays) onto the flashed device tree with `fdtoverlay` reproduces each of these changes.
 
 Leave the four `tegra234-p3737-camera-*` overlays at the end of the list out of such a replay. Each carries a `board_config` `ids` list that did not match the board's `/chosen/ids`, and the live tree shows none of their changes: `num-channels` stays `2` and the mux stays disabled. `fdtoverlay` ignores `ids` and applies them anyway, which ends at `num-channels` `1` with the mux enabled.
 
@@ -304,8 +304,6 @@ Two controls exist today, and the BSP's `stone-provision-tegraflash.sh` honours 
 - A `.dtbo` with the same name in the carrier slot replaces that overlay in the build directory, the same filename shadowing that replaces the base DTB.
 
 When you build the BSP yourself, `TEGRA_PLUGIN_MANAGER_OVERLAYS` in a machine configuration sets the same list. meta-avocado's `avocado-icam-540.conf` sets it to `tegra234-carveouts.dtbo tegra-optee.dtbo` to drop the dynamic overlay while keeping the non-camera overlays.
-
-A user who trimmed the list and shipped a copy of the dynamic overlay without its `fragment-camera*` fragments reported, on a booted board, `num-channels` `52`, both `tca9546@70` muxes `okay` and 30 of 30 frames on all ten camera nodes. That run was not performed here.
 
 #### Confirm on the board
 
