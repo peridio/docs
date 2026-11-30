@@ -10,7 +10,7 @@ description: 'Declare a device-tree overlay in an extension and avocado build co
 
 **NVIDIA Jetson (Tegra) is the one target this page documents, and the only one proven on hardware.** Other targets are not covered here: their delivery paths have not been confirmed on a board, and this page does not describe a mechanism nobody has watched work.
 
-The Jetson delivery hook ships in the `2024` release's BSP. The `2026` release's Jetson BSP does not ship one yet, so a Jetson project on `release: 2026` (the `avocado init` default) that declares an overlay fails: `avocado install` cannot find the hook package `avocado-dtc-overlay-deliver`. Set `distro.release: 2024` for the Jetson flow on this page.
+The Jetson delivery hook ships in the `2024` release's BSP. The hook package `avocado-dtc-overlay-deliver` is not published in the `2026` Jetson feed as of edge snapshots 227 (AGX Orin) and 226 (Orin Nano) and `next` snapshots 740 (AGX Orin) and 714 (Orin Nano), so a Jetson project on `release: 2026` (the `avocado init` default) that declares an overlay fails: `avocado install` cannot find the hook package `avocado-dtc-overlay-deliver`. Set `distro.release: 2024` for the Jetson flow on this page.
 
 :::
 
@@ -238,7 +238,7 @@ Do not drop the BSP extension to slim a test project. On a Jetson Orin Nano it c
 
 The key file must be owned by root (or the user) and not group- or world-writable, which is what `StrictModes` requires. Per-user files mean one account's keys never open another.
 
-**Verified on a Jetson AGX Orin (2026 feed)**: with `avocado-ext-sshd-dev` 0.1.1, `sshd -T` reports `authorizedkeysfile .ssh/authorized_keys /var/lib/ssh/authorized_keys.d/%u`, and a key in `/var/lib/ssh/authorized_keys.d/root` logs in on an sshd with password and empty-password authentication off (`Accepted publickey`), while a client without the key is refused. Don't take a successful `ssh` against `avocado-ext-sshd-dev` alone as proof the key works: that extension permits empty passwords, so the login succeeds before the key is even tried. Check sshd's log for `Accepted publickey`.
+**Verified on a Jetson AGX Orin (2026 feed)**: with `avocado-ext-sshd-dev` 0.1.1, which the `next` channel carries (snapshot 740) and the `edge` channel does not (snapshot 227 has only 0.1.0), `sshd -T` reports `authorizedkeysfile .ssh/authorized_keys /var/lib/ssh/authorized_keys.d/%u`, and a key in `/var/lib/ssh/authorized_keys.d/root` logs in on an sshd with password and empty-password authentication off (`Accepted publickey`), while a client without the key is refused. Don't take a successful `ssh` against `avocado-ext-sshd-dev` alone as proof the key works: that extension permits empty passwords, so the login succeeds before the key is even tried. Check sshd's log for `Accepted publickey`.
 
 Expect the host key to change on every reflash. Host keys are generated on first boot rather than shipped, so the entry your client recorded for that address is stale the moment you reflash, and SSH reports it as a possible man-in-the-middle rather than as a new board. Replace the recorded entry instead of adding to it - an append leaves the old key in place and the failure persists.
 
@@ -280,7 +280,7 @@ The device tree in the `kernel-dtb` partition is the tree you flashed, not neces
 
 The default `PLUGIN_MANAGER_OVERLAYS` list for the AGX Orin begins with NVIDIA's devkit `tegra234-p3737-0000+p3701-0000-dynamic.dtbo`. Its six `fragment-camera*` fragments carry no `ids` list, so nothing restricts them to a particular board. The four board-revision fragments in the same file do carry one. A project that replaces the kernel device tree for a carrier board can therefore find camera properties it set changed at boot, with no error.
 
-On an AGX Orin dev kit (module `p3701-0005`) running the Avocado OS 2026.79 BSP (L4T 39.2.1), a flashed device tree with a camera carrier merged in read back differently from the live tree:
+On an AGX Orin dev kit (module `p3701-0005`) running the Avocado OS 2026.79 BSP (L4T 39.2.1), a flashed device tree with a camera carrier merged in by the project's own build step, not by the overlay hook above, read back differently from the live tree:
 
 | Property                                 | DTB read from `kernel-dtb`    | Live (`/sys/firmware/fdt`)                       |
 | ---------------------------------------- | ----------------------------- | ------------------------------------------------ |

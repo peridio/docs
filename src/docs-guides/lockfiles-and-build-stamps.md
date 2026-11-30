@@ -183,7 +183,7 @@ This removes the entire `.stamps` directory inside the SDK container volume. The
 
 ## .avocado-state belongs to one checkout {#avocado-state-is-per-checkout}
 
-This section describes avocado-cli 1.2.0, checked on the same machine.
+This section describes avocado-cli 1.2.0, checked with a qemux86-64 project on release 2026, on one host.
 
 `.avocado-state` is a JSON file in the project directory. It records the name of the project's Docker volume (`volume_name`), the project's source path (`source_path`) and the container tool. The volume holds the SDK, the sysroots and the build stamps, so the file ties a directory to that volume. The `.gitignore` that `avocado init` generates lists `.avocado-state`.
 

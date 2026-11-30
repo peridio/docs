@@ -68,7 +68,7 @@ runtimes:
 
 This section describes avocado-cli 1.2.0, checked on a `jetson-agx-orin` project against the 2026 feed (snapshot 227).
 
-- `package` names the kernel package. `version` is the kernel version that the sysroot resolves its kernel-module packages against. Use `avocado runtime dnf --runtime dev -- repoquery --showduplicates 'kernel-image*'` to list the versions the feed carries.
+- `package` names the kernel package. `version` is the kernel version that the sysroot resolves its kernel-module packages against. Use `avocado runtime dnf --runtime dev -- repoquery --showduplicates 'kernel-image*'` to list the versions the feed carries. The `kernels` section of `avocado.lock` records the package that was installed for the pin, for example `kernel-image-6.8.12-l4t-r39.2.1-1021.21` at `6.8.12-r1.6.avocado_jetson_orin_nano` for `package: kernel-image` with `version: 6.8.12-l4t-r39.2.1-1021.21` on a Jetson Orin Nano.
 - A runtime's own `kernel:` block selects the kernel for that runtime's sysroot. A runtime with no `kernel:` block uses the top-level `kernel:` entry.
 - A runtime's `version` applies to that runtime's sysroot only. The root filesystem, the initramfs and the extension sysroots resolve against the top-level `kernel.version`, so a project that wants them on the same kernel as the runtime sets the same `version` at the top level.
 - `version` with neither `package` nor `compile` was not rejected: `avocado config validate`, `avocado install` and `avocado build` all exited 0 with no message about the block, and the version was applied. Set `package` as well so the file states which package it means.
