@@ -31,7 +31,7 @@ The declaration is portable; the delivery mechanism is not. Each BSP layer insta
 
 | Target                                      | Status                             | Delivery mechanism                                       | Updating an overlay                                       |
 | ------------------------------------------- | ---------------------------------- | -------------------------------------------------------- | --------------------------------------------------------- |
-| `jetson-orin-nano-devkit` (and other Tegra) | **Working** - verified on hardware | Merged into the base DTB at build time with `fdtoverlay` | **Reflash** - see [Jetson](#jetson-tegra)                 |
+| `jetson-orin-nano-devkit` (and other Tegra) | **Working** - verified on hardware | Merged into the base DTB at build time with `fdtoverlay` | **Reflash**, or an OS update on builds with the `dtb` artifact (not yet verified on an AGX Orin board) - see [Jetson](#jetson-tegra)                 |
 | `qemux86-64`                                | Not applicable                     | None - x86 boots via ACPI and has no device tree         | n/a                                                       |
 | Any other target                            | Not documented yet                 | Varies by BSP                                            | Build fails by design - see [below](#unsupported-targets) |
 
@@ -268,7 +268,7 @@ The hook delivers your declared overlays another way: it merges the declared ove
 
 Two consequences:
 
-**Changing an overlay requires a reflash, not an image update.** The overlay is baked into a signed DTB living in a flash partition, so it only moves through the provisioning path. This is the one place the platforms genuinely diverge for a user, and it belongs in your own deployment planning.
+**Changing an overlay requires a reflash, unless the build declares the `dtb` OS artifact.** The overlay is baked into a signed DTB living in a flash partition, so it moves through the provisioning path. On Orin Nano and AGX Orin builds that declare the `dtb` artifact, an OS update also writes the merged tree to the inactive `kernel-dtb` slot; this is not yet verified on an AGX Orin board, and the boot overlay lists in the QSPI bootloader still need a reflash. This is the one place the platforms genuinely diverge for a user, and it belongs in your own deployment planning.
 
 **Declaration order is load-bearing.** `fdtoverlay` applies overlays in the order declared, so an overlay targeting a node that an earlier overlay created must come after it.
 
