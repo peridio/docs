@@ -271,7 +271,7 @@ Notable differences from application compilation:
 - The `modprobe` section lists kernel modules to load when the extension is merged
 - Additional host tools are needed for kernel build scripts (`flex`, `bison`, `bc`, `openssl-dev`, `elfutils-dev`)
 - The `kernel-devsrc` package in the compile section provides kernel headers and build infrastructure
-- When the runtime pins a kernel, the CLI excludes the other kernels' packages, so name the `kernel-devsrc-<kver>` package that matches the pin and give the `kernel:` block an exact `version:`. A glob such as `6.8.*` can resolve a different variant than you expect. See [Out-of-tree kernel modules](/developer-reference/out-of-tree-kernel-modules).
+- When the runtime pins a kernel, the CLI excludes the other kernels' packages, so name the `kernel-devsrc-<kver>` package that matches the pin and give the `kernel:` block an exact `version:`. The `kernel-devsrc` package in a compile section installs into the SDK target sysroot, which takes its kernel from the top-level `kernel:` block rather than the runtime's, so that block needs the exact `version:` too. A project that pins only the runtime leaves the target sysroot on the newest feed kernel, and the exclusions then filter out the matching `kernel-devsrc` package. A glob such as `6.8.*` can resolve a different variant than you expect. See [Out-of-tree kernel modules](/developer-reference/out-of-tree-kernel-modules).
 
 ### Compile script
 
