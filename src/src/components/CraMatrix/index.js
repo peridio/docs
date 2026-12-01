@@ -362,7 +362,7 @@ const partII = [
           <>
             TUF metadata chain (timestamp → snapshot → targets) whose signatures{' '}
             <code>avocadoctl</code> checks against the on-device root key, Ed25519 signatures,
-            PKCS#11 hardware signing, and A/B rollback where the board's manifest defines it.
+            PKCS#11 hardware signing, and A/B rollback where the manifest of the board defines it.
           </>
         ),
       },
