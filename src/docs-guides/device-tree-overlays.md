@@ -29,11 +29,11 @@ This guide covers:
 
 The declaration is portable; the delivery mechanism is not. Each BSP layer installs its own delivery hook, so what happens to the compiled blob differs by board - including how you ship a _change_ to an overlay later.
 
-| Target                                      | Status                             | Delivery mechanism                                       | Updating an overlay                                       |
-| ------------------------------------------- | ---------------------------------- | -------------------------------------------------------- | --------------------------------------------------------- |
-| `jetson-orin-nano-devkit` (and other Tegra) | **Working** - verified on hardware | Merged into the base DTB at build time with `fdtoverlay` | **Reflash**, or an OS update on builds with the `dtb` artifact (not yet verified on an AGX Orin board) - see [Jetson](#jetson-tegra)                 |
-| `qemux86-64`                                | Not applicable                     | None - x86 boots via ACPI and has no device tree         | n/a                                                       |
-| Any other target                            | Not documented yet                 | Varies by BSP                                            | Build fails by design - see [below](#unsupported-targets) |
+| Target                                      | Status                             | Delivery mechanism                                       | Updating an overlay                                                                                                                  |
+| ------------------------------------------- | ---------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `jetson-orin-nano-devkit` (and other Tegra) | **Working** - verified on hardware | Merged into the base DTB at build time with `fdtoverlay` | **Reflash**, or an OS update on builds with the `dtb` artifact (not yet verified on an AGX Orin board) - see [Jetson](#jetson-tegra) |
+| `qemux86-64`                                | Not applicable                     | None - x86 boots via ACPI and has no device tree         | n/a                                                                                                                                  |
+| Any other target                            | Not documented yet                 | Varies by BSP                                            | Build fails by design - see [below](#unsupported-targets)                                                                            |
 
 The Jetson row has been confirmed by reading the device tree of a running kernel on the board. Other boards will be documented as each one is verified the same way - see [Confirming the overlay applied](#confirming-the-overlay-applied) for why a green build is not evidence that an overlay reached a kernel.
 
