@@ -143,7 +143,12 @@ distro:
 
 runtimes:
   dev:
+    # Keep the extensions your runtime already has and add wifi-station.
+    # avocado-ext-sshd-dev is the SSH server that avocado deploy and the
+    # SSH credentials method use.
     extensions:
+      - avocado-ext-dev
+      - avocado-ext-sshd-dev
       - avocado-bsp-{{ avocado.target.board }}
       - wifi-station
 
