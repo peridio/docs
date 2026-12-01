@@ -10,7 +10,7 @@ description: 'Declare a device-tree overlay in an extension and avocado build co
 
 **NVIDIA Jetson (Tegra) is the one target this page documents, and the only one proven on hardware.** Other targets are not covered here: their delivery paths have not been confirmed on a board, and this page does not describe a mechanism nobody has watched work.
 
-The Jetson delivery hook ships in the `2024` release's BSP. The hook package `avocado-dtc-overlay-deliver` is not published in the `2026` Jetson feed as of edge snapshots 227 (AGX Orin) and 226 (Orin Nano) and `next` snapshots 740 (AGX Orin) and 714 (Orin Nano), so a Jetson project on `release: 2026` (the `avocado init` default) that declares an overlay fails: `avocado install` cannot find the hook package `avocado-dtc-overlay-deliver`. Set `distro.release: 2024` for the Jetson flow on this page.
+The Jetson delivery hook ships in the `2024` release's BSP. The hook package `avocado-dtc-overlay-deliver` is not published in the `2026` Jetson feed as of edge snapshots 227 (AGX Orin) and 226 (Orin Nano) and `next` snapshots 740 (AGX Orin) and 714 (Orin Nano), so a Jetson project on `release: 2026` (the `avocado init` default) that declares an overlay fails: `avocado install` cannot find the hook package `avocado-dtc-overlay-deliver`. Set `distro.release: 2024` for the Jetson flow on this page, except for [overlays on a carrier that supplies its own device tree](#jetson-carrier-merge), which needs release 2026 builds that include the delivery hook.
 
 :::
 
@@ -327,6 +327,8 @@ This behaviour was measured on one AGX Orin dev kit with one BSP release, by rea
 
 ### Overlays on a carrier that supplies its own device tree {#jetson-carrier-merge}
 
+**This section applies to release 2026 builds that include the delivery hook.** On `release: 2024` the hook refuses both carrier shapes below (`refuse_carrier_dtb_override` in the `scarthgap` hook), so a 2024 project with a carrier device tree gets a build error and no merge. The 2026 feeds listed at the top of this page do not carry the hook yet, so this workflow is not available from them until a feed that includes it is published.
+
 A carrier extension can ship its own device tree in the carrier slot (the `carrier-bsp/` directory the extension contributes). The flash then writes the carrier's tree, not the stock BSP's, so the hook merges your overlays into the tree the carrier selects. There are two shapes:
 
 - **Shape A:** the carrier slot ships a file named like the base DTB and does not redirect. The hook merges into the carrier's copy and publishes the result under the base name.
@@ -347,8 +349,6 @@ device-tree-overlay-deliver: delivered 2 overlay(s) merged into <name> from carr
 ```
 
 Without a carrier slot the line has no `from carrier slot` part. Check the slot directory in that line when a merged overlay does not show up on the board: it is the directory the hook read the tree from.
-
-This behavior is on the `wrynose` branch of `meta-avocado`, in release 2026, from commit `64ef7039`.
 
 ## Unsupported targets
 
