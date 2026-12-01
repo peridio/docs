@@ -114,7 +114,7 @@ Follow the [Any Supported Target](/learn/get-started/any-target) instructions un
 Build the project and execute the provisioning procedure. This will build the system image and flash it to your target hardware.
 
 :::note Provisioning on a Linux host
-If your Linux desktop auto-mounts removable media, disable it first — see [Linux Auto-Mounting](/developer-reference/linux-auto-mounting).
+If your Linux desktop auto-mounts removable media, disable it first. See [Linux Auto-Mounting](/developer-reference/linux-auto-mounting).
 :::
 
 ```bash title="Host machine"
@@ -127,3 +127,16 @@ avocado provision dev --profile sd
 After provisioning completes, insert the SD card into your target device and power it on.
 
 The device will boot from the SD card with the provisioned system. The `root` user is passwordless in the `dev` runtime used by this guide.
+
+## Connect over Wi-Fi
+
+The `avocado-bsp` extension includes the drivers and firmware for the onboard radio, but there is no Wi-Fi client. You add the client to your runtime as an extension in `avocado.yaml`. The [Pi Wi-Fi reference](https://github.com/avocado-linux/references/tree/main/pi-wifi) adds `wpa_supplicant` in a `wifi-station` extension and supports two ways to give the device its credentials:
+
+- **Over SSH (recommended).** After you flash the device, a script on your machine derives the WPA key and writes it to `/var` over SSH, for example over Ethernet. The credentials stay out of the image and out of git.
+- **In the extension overlay.** You replace the placeholder values in the extension's config file before you run `avocado build`. Use this when the device has no network for SSH. The credentials then go into every image you build and into git if you commit the file.
+
+If both exist, the `/var` credentials win. The reference needs Avocado CLI 1.1.0 or later.
+
+```bash title="Host machine"
+avocado init --reference pi-wifi --target raspberrypi4 my-project
+```

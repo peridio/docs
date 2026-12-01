@@ -103,3 +103,16 @@ Real-time telemetry, remote diagnostics, and predictive maintenance keep your de
 ### Init, Install, & Build
 
 Follow the [Raspberry Pi 5 Getting Started](/learn/get-started/raspberry-pi) guide to begin. This target is `raspberrypi5`.
+
+## Connect over Wi-Fi
+
+The `avocado-bsp` extension includes the drivers and firmware for the onboard radio, but there is no Wi-Fi client. You add the client to your runtime as an extension in `avocado.yaml`. The [Pi Wi-Fi reference](https://github.com/avocado-linux/references/tree/main/pi-wifi) adds `wpa_supplicant` in a `wifi-station` extension and supports two ways to give the device its credentials:
+
+- **Over SSH (recommended).** After you flash the device, a script on your machine derives the WPA key and writes it to `/var` over SSH, for example over Ethernet. The credentials stay out of the image and out of git.
+- **In the extension overlay.** You replace the placeholder values in the extension's config file before you run `avocado build`. Use this when the device has no network for SSH. The credentials then go into every image you build and into git if you commit the file.
+
+If both exist, the `/var` credentials win. The reference needs Avocado CLI 1.1.0 or later.
+
+```bash title="Host machine"
+avocado init --reference pi-wifi --target raspberrypi5 my-project
+```
