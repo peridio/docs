@@ -348,7 +348,7 @@ When a carrier slot decided the tree, the build log line names it:
 device-tree-overlay-deliver: delivered 2 overlay(s) merged into <name> from carrier slot <dir> for <platform>: <overlay names>
 ```
 
-Without a carrier slot the line has no `from carrier slot` part. Check the slot directory in that line when a merged overlay does not show up on the board: it is the directory the hook read the tree from.
+Without a carrier slot the line has no `from carrier slot` part. The directory in that line is the carrier slot that selected the tree, not necessarily the directory the hook read it from. In shape B the hook falls back to the stock BSP when the redirected tree is absent from the slot, and the line still names the slot. When a merged overlay does not show up on the board, check the slot directory for the file the carrier selected, and if it is not there, look for it in the stock BSP.
 
 ## Unsupported targets
 
