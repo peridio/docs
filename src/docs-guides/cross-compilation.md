@@ -271,6 +271,7 @@ Notable differences from application compilation:
 - The `modprobe` section lists kernel modules to load when the extension is merged
 - Additional host tools are needed for kernel build scripts (`flex`, `bison`, `bc`, `openssl-dev`, `elfutils-dev`)
 - The `kernel-devsrc` package in the compile section provides kernel headers and build infrastructure
+- When the runtime pins a kernel, the CLI excludes the other kernels' packages, so name the `kernel-devsrc-<kver>` package that matches the pin and give the `kernel:` block an exact `version:`. The `kernel-devsrc` package in a compile section installs into the SDK target sysroot, which takes its kernel from the top-level `kernel:` block rather than the runtime's, so that block needs the exact `version:` too. A project that pins only the runtime leaves the target sysroot on the newest feed kernel, and the exclusions then filter out the matching `kernel-devsrc` package. A glob such as `6.8.*` can resolve a different variant than you expect. See [Out-of-tree kernel modules](/developer-reference/out-of-tree-kernel-modules).
 
 ### Compile script
 
@@ -363,8 +364,12 @@ Kernel modules must be installed to the correct path based on kernel version:
 #!/usr/bin/env bash
 set -e
 
-# Determine kernel version
+# Determine kernel version. kernel-devsrc installs the build directory under
+# usr/lib/modules/<version>/build on the Jetson L4T and Yocto 6.18 kernels.
 KDIR="${OECORE_TARGET_SYSROOT}/usr/src/kernel"
+if [ ! -d "$KDIR" ]; then
+    KDIR=$(ls -d "${OECORE_TARGET_SYSROOT}"/usr/lib/modules/*/build | head -n1)
+fi
 if [ -f "$KDIR/include/config/kernel.release" ]; then
     KERNEL_VERSION=$(cat "$KDIR/include/config/kernel.release")
 elif [ -f "$KDIR/include/generated/utsrelease.h" ]; then

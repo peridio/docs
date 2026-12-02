@@ -64,6 +64,27 @@ runtimes:
 
 `cmdline_extra` appends to the platform's own command line; `cmdline` replaces it. The two are mutually exclusive. On machines that boot a FIT, `cmdline_extra` is written into every FIT configuration node as `avocado,cmdline-extra`, covered by the FIT signature, so the runtime must set `signing.fit_key` or `signing.fit_unsigned: true` (see [Boot signing](/developer-reference/security/boot-signing)), and a value holding `"`, `\`, `#`, `&`, `'` or a newline is refused. Whether a board applies these settings at all is up to its BSP; when the board's `boot-settings.json` does not list `kernel_args`, the build warns that the setting may be ignored.
 
+## How package and version select a kernel {#kernel-package-and-version}
+
+This section describes avocado-cli 1.2.0, checked on a `jetson-agx-orin` project against the 2026 feed (snapshot 227).
+
+- `package` names the kernel package. `version` is the kernel version that the sysroot resolves its kernel-module packages against. Use `avocado runtime dnf --runtime dev -- repoquery --showduplicates 'kernel-image*'` to list the versions the feed carries. The `kernels` section of `avocado.lock` records the package that was installed for the pin, for example `kernel-image-6.8.12-l4t-r39.2.1-1021.21` at `6.8.12-r1.6.avocado_jetson_orin_nano` for `package: kernel-image` with `version: 6.8.12-l4t-r39.2.1-1021.21` on a Jetson Orin Nano.
+- A runtime's own `kernel:` block selects the kernel for that runtime's sysroot. A runtime with no `kernel:` block uses the top-level `kernel:` entry.
+- A runtime's `version` applies to that runtime's sysroot only. The root filesystem, the initramfs, the extension sysroots and the SDK target sysroot (where `kernel-devsrc` packages in a compile section install) resolve against the top-level `kernel.version`, so a project that wants them on the same kernel as the runtime sets the same `version` at the top level.
+- `version` with neither `package` nor `compile` was not rejected: `avocado config validate`, `avocado install` and `avocado build` all exited 0 with no message about the block, and the version was applied. Set `package` as well so the file states which package it means.
+
+To see which kernel version each sysroot resolved, read the lockfile:
+
+```bash
+jq '.targets["jetson-agx-orin"]["kernel-versions"]' avocado.lock
+```
+
+The `runtimes/dev` entry is the runtime's kernel. The `rootfs`, `initramfs`, `target-sysroot` and `runtimes/dev/extensions/*` entries are the others. The `target-sysroot` entry is the one the `kernel-devsrc` packages in a compile section install against.
+
+### The kernel image under runtimes/ is not your kernel {#bootfiles-image-is-not-your-kernel}
+
+The kernel image file in the runtime's directory (`Image-<machine>.bin` on Jetson, and the `Image` link beside it) is installed by `avocado-img-bootfiles`, which `avocado-runtime` pulls in. It stays at the platform default when you select a kernel package. In projects that selected `6.18.35-yocto-standard` or `6.8.12-l4t-r39.2.1-1021.21-rt`, `readlink` on `Image` after `avocado install` and after `avocado build` still named the platform's `6.18.52` image. Do not use that link to confirm your kernel. Read the `kernel-versions` entry in `avocado.lock` as shown above.
+
 ## SDK compile section
 
 When compiling from source, define the compile section that the runtime references:

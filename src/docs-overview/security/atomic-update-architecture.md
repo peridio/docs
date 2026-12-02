@@ -52,6 +52,8 @@ On AGX Orin the `rootfs` and `boot` artifacts go to `APP`/`APP_b` and `A_kernel`
 
 The bootloader and device tree are therefore not part of an A/B slot on every board. Check your board's manifest on your release before assuming either way.
 
+On Jetson AGX Orin an OS update does not write the kernel device tree or the QSPI bootloader, because neither is in the board's `update.os_artifacts`. A device tree change reaches a device by reflashing it, which means provisioning the device again. See [Device tree overlays](/developer-reference/device-tree-overlays) for what that means when you add an overlay.
+
 ### Update flow
 
 1. **Download** - The update payload is fetched while the active system continues running. Metadata and per-file hashes are checked as described in [What is verified](#what-is-verified).
@@ -78,6 +80,11 @@ Details that apply to both columns:
 - `bundle.json` is inside the OS bundle and carries no signature of its own. Its artifact hashes protect against corruption in transit. They do not authenticate the bundle.
 - The code never reads the `expires` field of any metadata file. An expired `timestamp`, `snapshot`, `targets` or `root` file is accepted.
 - The code does not compare the remote metadata version numbers with the versions it saw before. A validly signed older release is accepted if the server offers it.
+- `timestamp`, `snapshot` and `targets` are each checked for a valid signature only. The hashes and version numbers that link one file to the next are not compared, so a validly signed `snapshot` or `targets` file from a different release is accepted.
+- The signature threshold counts signatures, not distinct keys, so two signatures from one key meet a threshold of 2.
+- The device never fetches a new `root.json`. Connect publishes a root chain, but nothing on the device consumes it, so a key rotation needs a new `root.json` on the device by other means.
+
+These details describe `avocadoctl` v0.15.0 plus one commit (`d6e82f3`). They are the current behavior, not a design goal.
 
 `stream_os_to_partition` is a setting under `[avocado.update]` in the `avocadoctl` configuration and defaults to `false`. With it enabled, the OS bundle is piped from the HTTP response to the partitions without being staged, and the signed `targets` hash for the bundle is not compared. Signed metadata still determines which bundle URL is fetched, but with streaming enabled the OS artifacts written to the slot are not authenticated by the signed metadata at all. The only hashes they are checked against come from `bundle.json` inside the same unsigned bundle, so anyone who can replace the bundle can replace the images and their hashes together. Those hashes are a corruption check, not an authenticity check. Extension images are always verified against the signed `targets` hashes.
 
@@ -90,9 +97,9 @@ Rollback is a post-boot check run by `avocadoctl`. It is not a property of the b
 - **If the new slot does not boot.** `avocadoctl` never runs, so its check cannot fire. Recovery then depends on the board's bootloader, which falls back on its own through one of three mechanisms:
   - **U-Boot attempt counter.** The NanoPi R5S and the SolidRun RZ/V2N SOM on the 2026 release. The manifest sets `avocado_boot_tries` to 3 on activate and clears it on commit. No 2024 manifest sets it.
   - **systemd-boot boot counting.** The Qualcomm RB3 Gen 2 and RubikPi 3 on the 2026 release. The update writes the new kernel as `avocado-a+3.efi` or `avocado-b+3.efi`, which gives systemd-boot three tries at the entry. Commit runs `avocado-bls bless` to remove the counter, and rollback runs `avocado-bls demote`.
-  - **One-shot UEFI `BootNext`.** Boards that activate with `efibootmgr`: Intel x86-64 on both releases, and QEMU x86-64, AMD x86-64 and arm64 UEFI on the 2026 release. Activate sets `BootNext`, which the firmware uses for one boot only, so a trial boot that resets before commit comes back up on the old slot through `BootOrder`. On boards whose manifest defines a commit action, commit moves the new slot to the head of `BootOrder`. The Intel x86-64 manifests on the 2024 release and the QEMU x86-64 manifest on the 2026 release define no commit action, so nothing writes `BootOrder` on those boards.
+  - **One-shot UEFI `BootNext`.** Boards that activate with `efibootmgr`: Intel x86-64 on both releases, and QEMU x86-64, AMD x86-64 and arm64 UEFI on the 2026 release. Activate sets `BootNext`, which the firmware uses for one boot only, so a trial boot that resets before commit comes back up on the old slot through `BootOrder`. On boards whose manifest defines a commit action, commit moves the new slot to the head of `BootOrder`. The Intel x86-64 manifests on the 2024 release define a commit action in builds that include the change merged on 2026-11-30, and none in earlier builds. The QEMU x86-64 manifest on the 2026 release defines no commit action, so nothing writes `BootOrder` on that board.
 
-  The Jetson manifests define no `commit` action and no attempt counter. What the Jetson boot firmware does when a new slot fails to boot is defined by NVIDIA's firmware, not by Avocado code. The other boards' manifests set up none of the three mechanisms.
+  The Jetson manifests define no `commit` action and no attempt counter. The Jetson BSP extensions, such as `avocado-bsp-jetson-agx-orin` and `avocado-bsp-jetson-orin-nano`, do run `nvbootctrl verify` in their `on_merge` step on every merge. NVIDIA documents that call as clearing the slot's boot attempt counter on R36.4.3; this page has not confirmed the same behavior on the R39 firmware, and the call is not gated on the post-boot check above. What the Jetson boot firmware does when a new slot fails to boot is defined by NVIDIA's firmware, not by Avocado code. The other boards' manifests set up none of the three mechanisms.
 
 - **Boards without rollback actions.** Several shipped board manifests have no `rollback` list. On those boards a failed post-boot check does not switch slots.
 

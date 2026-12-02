@@ -59,7 +59,7 @@ Each entry has two fields:
 
 The copies are owned by root, whatever their owner in your source tree, and files already in `dest` keep their owners.
 
-Seeded files are part of the var partition image that `avocado provision` writes. The device-side update code (`avocadoctl`) does not copy `var_files`, so a changed `var_files` entry does not reach a device that is already provisioned.
+Seeded files are part of the var partition image that `avocado provision` writes. The device-side update code (`avocadoctl`) does not copy `var_files`, so a changed `var_files` entry does not reach a device that is already provisioned, as [What a deploy changes](/developer-reference/sideloading#what-deploy-changes) shows.
 
 ### When to use this
 

@@ -138,3 +138,5 @@ ssh root@<device-ip>
 ```
 
 The `dev` runtime includes an SSH server with passwordless root login for development purposes.
+
+For problems that look like a bug but are expected behavior on Jetson, see [Known traps on Jetson](/developer-reference/jetson-known-traps).

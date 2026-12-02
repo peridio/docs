@@ -479,6 +479,8 @@ A `kernel:` block that sets only `cmdline` or `cmdline_extra` is valid, and it d
 
 On machines that boot a FIT, the runtime build writes `cmdline_extra` into every FIT configuration node as `avocado,cmdline-extra`, covered by the FIT signature. The build fails when `cmdline_extra` is set without `signing.fit_key` or `signing.fit_unsigned`, when the runtime builds no initramfs, or when the value holds a `"`, `'`, `\`, `#`, `&` or newline.
 
+For how `package` and `version` select the kernel, and why the kernel image link under `runtimes/` does not show your selection, see [How package and version select a kernel](/developer-reference/custom-kernel#kernel-package-and-version).
+
 ### Runtime kernel references
 
 A runtime can reference a named top-level kernel entry or provide an inline override:

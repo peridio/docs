@@ -135,8 +135,8 @@ const partI = [
         status: 'cfg',
         where: (
           <>
-            TUF-verified updates (Ed25519), A/B partitions with automatic rollback, PKCS#11
-            hardware-backed signing, and delta compression. Fleet delivery runs through{' '}
+            TUF-verified updates (Ed25519), A/B partitions with automatic rollback, and PKCS#11
+            hardware-backed signing. Fleet delivery runs through{' '}
             <Link to="/avocado-connect/overview">Avocado Connect</Link>. You configure Connect and
             you activate each deployment. As a result, you set the policy for automatic updates and
             for what an opt-out means for your users. See{' '}
@@ -360,9 +360,9 @@ const partII = [
         status: 'os',
         where: (
           <>
-            TUF metadata chain (timestamp → snapshot → targets) that <code>avocadoctl</code>{' '}
-            verifies, Ed25519 signatures, PKCS#11 hardware signing, and A/B rollback if verification
-            fails.
+            TUF metadata chain (timestamp → snapshot → targets) whose signatures{' '}
+            <code>avocadoctl</code> checks against the on-device root key, Ed25519 signatures,
+            PKCS#11 hardware signing, and A/B rollback where the manifest of the board defines it.
           </>
         ),
       },

@@ -10,7 +10,7 @@ description: 'Declare a device-tree overlay in an extension and avocado build co
 
 **NVIDIA Jetson (Tegra) is the one target this page documents, and the only one proven on hardware.** Other targets are not covered here: their delivery paths have not been confirmed on a board, and this page does not describe a mechanism nobody has watched work.
 
-The Jetson delivery hook ships in the `2024` release's BSP. The `2026` release's Jetson BSP does not ship one yet, so a Jetson project on `release: 2026` (the `avocado init` default) that declares an overlay fails: `avocado install` cannot find the hook package `avocado-dtc-overlay-deliver`. Set `distro.release: 2024` for the Jetson flow on this page.
+The Jetson delivery hook ships in the `2024` release's BSP. The hook package `avocado-dtc-overlay-deliver` is not published in the `2026` Jetson feed as of edge snapshots 227 (AGX Orin) and 226 (Orin Nano) and `next` snapshots 740 (AGX Orin) and 714 (Orin Nano), so a Jetson project on `release: 2026` (the `avocado init` default) that declares an overlay fails: `avocado install` cannot find the hook package `avocado-dtc-overlay-deliver`. Set `distro.release: 2024` for the Jetson flow on this page.
 
 :::
 
@@ -238,7 +238,7 @@ Do not drop the BSP extension to slim a test project. On a Jetson Orin Nano it c
 
 The key file must be owned by root (or the user) and not group- or world-writable, which is what `StrictModes` requires. Per-user files mean one account's keys never open another.
 
-**Verified on a Jetson AGX Orin (2026 feed)**: with `avocado-ext-sshd-dev` 0.1.1, `sshd -T` reports `authorizedkeysfile .ssh/authorized_keys /var/lib/ssh/authorized_keys.d/%u`, and a key in `/var/lib/ssh/authorized_keys.d/root` logs in on an sshd with password and empty-password authentication off (`Accepted publickey`), while a client without the key is refused. Don't take a successful `ssh` against `avocado-ext-sshd-dev` alone as proof the key works: that extension permits empty passwords, so the login succeeds before the key is even tried. Check sshd's log for `Accepted publickey`.
+**Verified on a Jetson AGX Orin (2026 feed)**: with `avocado-ext-sshd-dev` 0.1.1, which the `next` channel carries (snapshot 740) and the `edge` channel does not (snapshot 227 has only 0.1.0), `sshd -T` reports `authorizedkeysfile .ssh/authorized_keys /var/lib/ssh/authorized_keys.d/%u`, and a key in `/var/lib/ssh/authorized_keys.d/root` logs in on an sshd with password and empty-password authentication off (`Accepted publickey`), while a client without the key is refused. Don't take a successful `ssh` against `avocado-ext-sshd-dev` alone as proof the key works: that extension permits empty passwords, so the login succeeds before the key is even tried. Check sshd's log for `Accepted publickey`.
 
 Expect the host key to change on every reflash. Host keys are generated on first boot rather than shipped, so the entry your client recorded for that address is stale the moment you reflash, and SSH reports it as a possible man-in-the-middle rather than as a new board. Replace the recorded entry instead of adding to it - an append leaves the old key in place and the failure persists.
 
@@ -260,9 +260,11 @@ With both halves, the declaration is the only variable that can explain the diff
 
 ### Jetson (Tegra)
 
-Tegra has nowhere to put a loose `.dtbo`. The flashed partition set has no DTBO partition, the ESP carries only the bootloader, and the overlay lists that do exist in the Tegra flash variables are read by the classic `flash.sh` path - not by the `initrd-flash` flow Avocado uses, which consumes binaries already signed at build time. Anything written to those lists is inert.
+Tegra has nowhere to put a loose `.dtbo`. The flashed partition set has no DTBO partition and the ESP carries only the bootloader.
 
-So the hook merges the declared overlays into the board's base DTB at build time with `fdtoverlay` and publishes the merged tree as the stone manifest's `storage_devices.rootdisk.images.dtb`. That merged DTB is what gets flashed.
+The Tegra flash variables do carry overlay lists (`BOOTCONTROL_OVERLAYS`, `PLUGIN_MANAGER_OVERLAYS`). They are not inert: when `initrd-flash` signs at flash time, the flash helper passes them to tegraflash as `--overlay_dtb`, bootcontrol list first, and on the AGX Orin dev kit UEFI applies them to the kernel device tree on every boot. See [Overlays UEFI applies at every boot](#jetson-boot-time-overlays). The hook does not add to them.
+
+The hook delivers your declared overlays another way: it merges the declared overlays into the board's base DTB at build time with `fdtoverlay` and publishes the merged tree as the stone manifest's `storage_devices.rootdisk.images.dtb`. That merged DTB is what gets flashed.
 
 Two consequences:
 
@@ -271,6 +273,57 @@ Two consequences:
 **Declaration order is load-bearing.** `fdtoverlay` applies overlays in the order declared, so an overlay targeting a node that an earlier overlay created must come after it.
 
 The base DTB is selected by the `DTBFILE` the BSP records, because a real Tegra BSP ships one base DTB per module SKU - five on an Orin Nano dev kit. You do not choose it; the board's own flash configuration does.
+
+### Overlays UEFI applies at every boot {#jetson-boot-time-overlays}
+
+The device tree in the `kernel-dtb` partition is the tree you flashed, not necessarily the tree the kernel boots with. On the AGX Orin dev kit, UEFI's plugin manager applies the overlays named in `BOOTCONTROL_OVERLAYS` and then those in `PLUGIN_MANAGER_OVERLAYS` to the tree it loads from that partition, on every boot. In the offline replay a later overlay won on a node that both touched, and no build or flash step reports it when an overlay changes a property you set.
+
+The default `PLUGIN_MANAGER_OVERLAYS` list for the AGX Orin begins with NVIDIA's devkit `tegra234-p3737-0000+p3701-0000-dynamic.dtbo`. Its six `fragment-camera*` fragments carry no `ids` list, so nothing restricts them to a particular board. The four board-revision fragments in the same file do carry one. A project that replaces the kernel device tree for a carrier board can therefore find camera properties it set changed at boot, with no error.
+
+On an AGX Orin dev kit (module `p3701-0005`) running the Avocado OS 2026.79 BSP (L4T 39.2.1), a flashed device tree with a camera carrier merged in by the project's own build step, not by the overlay hook above, read back differently from the live tree:
+
+| Property                                 | DTB read from `kernel-dtb`    | Live (`/sys/firmware/fdt`)                       |
+| ---------------------------------------- | ----------------------------- | ------------------------------------------------ |
+| `/tegra-capture-vi` `num-channels`       | `52`                          | `2`                                              |
+| `/bus@0/i2c@3180000/tca9546@70` `status` | `okay`                        | `disabled`                                       |
+| Nodes under `/bus@0/i2c@3180000`         | `tca9546@70`, `prod-settings` | also `tca9548@70`, `tca9548@77` and `tca6408@21` |
+
+The count of `bus-width = <4>` properties also differed (3 in the flashed tree, 9 live). Replaying `BOOTCONTROL_OVERLAYS` and the first three entries of `PLUGIN_MANAGER_OVERLAYS` (the dynamic, carveouts and OP-TEE overlays) onto the flashed device tree with `fdtoverlay` reproduces each of these changes.
+
+Leave the four `tegra234-p3737-camera-*` overlays at the end of the list out of such a replay. Each carries a `board_config` `ids` list that did not match the board's `/chosen/ids`, and the live tree shows none of their changes: `num-channels` stays `2` and the mux stays disabled. `fdtoverlay` ignores `ids` and applies them anyway, which ends at `num-channels` `1` with the mux enabled.
+
+#### See the lists
+
+The two lists are the `BOOTCONTROL_OVERLAYS=` and `PLUGIN_MANAGER_OVERLAYS=` lines in the `flashvars` file of the BSP's `tegraflash-bsp` directory in the provisioning bundle. Overlays apply in that order, bootcontrol list first.
+
+#### Control the list
+
+Two controls exist today, and the BSP's `stone-provision-tegraflash.sh` honours both:
+
+- `CARRIER_FV_PLUGIN_MANAGER_OVERLAYS="a.dtbo,b.dtbo"` in the carrier's `carrier.env` rewrites the `PLUGIN_MANAGER_OVERLAYS=` line in `flashvars`. Use the comma-separated form the existing line uses. The script prints a warning and skips the rewrite when the line does not exist.
+- A `.dtbo` with the same name in the carrier slot replaces that overlay in the build directory, the same filename shadowing that replaces the base DTB.
+
+When you build the BSP yourself, `TEGRA_PLUGIN_MANAGER_OVERLAYS` in a machine configuration sets the same list. meta-avocado's `avocado-icam-540.conf` sets it to `tegra234-carveouts.dtbo tegra-optee.dtbo` to drop the dynamic overlay while keeping the non-camera overlays.
+
+#### Confirm on the board
+
+Copy the live tree off the board and read it next to the DTB you staged:
+
+```bash
+# on the board
+cp /sys/firmware/fdt /tmp/live-fdt.dtb
+# on the host, once for each file
+fdtget -t u live-fdt.dtb /tegra-capture-vi num-channels
+fdtget -t u staged.dtb /tegra-capture-vi num-channels
+```
+
+A property that differs between the two was changed after you flashed.
+
+:::note What is established
+
+This behaviour was measured on one AGX Orin dev kit with one BSP release, by reading the device tree back from the `kernel-dtb` partition and from `/sys/firmware/fdt` and by replaying the lists offline. UEFI's source was not read, and other boards and BSP releases were not checked.
+
+:::
 
 ## Unsupported targets
 

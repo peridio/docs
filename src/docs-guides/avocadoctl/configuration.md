@@ -51,6 +51,15 @@ These values control how systemd-sysext and systemd-confext handle writes to the
 | `ephemeral`        | Overlaid directories are writable but changes are discarded on unmerge |
 | `ephemeral-import` | Like `ephemeral`, but imports upper contents on unmerge                |
 
+### Runtime changes to /etc do not persist {#etc-changes-do-not-persist}
+
+Without an `/etc/avocado/avocadoctl.conf`, `confext_mutable` is `ephemeral`, so `/etc` is an overlay whose writable layer lives in memory. A change made at runtime, such as editing a file under `/etc` or running `systemctl enable`, lasts until the extensions are merged again. On a qemux86-64 VM running the 2026 image, with no `avocadoctl.conf` on the device:
+
+- `systemctl enable` on a disabled unit reported `enabled`. After `avocadoctl refresh` it reported `disabled`, and a file written under `/etc` was gone.
+- The same unit and a new file under `/etc` were gone after `reboot` as well.
+
+To keep a file or an enabled unit, put it in an extension. Ship the file in the overlay of an extension that has the `confext` type, ship the unit in the extension and list it under `enable_services`, then deliver it with `avocado deploy`. In the same VM an extension built that way, and deployed to the running device, still had its file and its enabled, active unit after a reboot. See [Extensions](/developer-reference/avocado-cli/configuration) for the fields.
+
 ## General Settings
 
 The `[avocado]` section controls base paths and daemon communication.

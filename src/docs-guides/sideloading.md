@@ -433,3 +433,47 @@ This sideloading workflow enables rapid iteration during development:
 5. **Repeat** as needed
 
 This approach is significantly faster than reflashing SD cards and allows you to iterate quickly while developing and testing your embedded Linux applications.
+
+## What a deploy changes {#what-deploy-changes}
+
+This section describes avocado-cli 1.2.0. The table says what each way of getting a build onto a device writes, so you can tell whether a change needs a deploy, an OS update or a provision.
+
+| Change delivered by      | Extension images and runtime manifest | Root filesystem                                                                    | Kernel                                                                | Kernel device tree (Jetson) | QSPI bootloader (Jetson) | Runtime `var_files`  | Other `/var` data              |
+| ------------------------ | ------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------- | ------------------------ | -------------------- | ------------------------------ |
+| `avocado deploy`         | Added                                 | Only when the runtime carries a changed OS bundle, as in the next row              | Only when the runtime carries a changed OS bundle, as in the next row | No                          | No                       | No, the copy is kept | Not touched                    |
+| OS update (an OS bundle) | Delivered with the runtime            | Written to the inactive slot (`APP` or `APP_b` on AGX Orin), active after a reboot | Written to the inactive slot (`A_kernel` or `B_kernel` on AGX Orin)   | No                          | No                       | No                   | Not touched                    |
+| `avocado provision`      | Written with the image                | Written                                                                            | Written                                                               | Written                     | Rewritten                | Written              | Erased when the profile writes |
+
+The `avocado provision` row describes a provisioning profile that writes the device, such as the `sd` profile on Raspberry Pi 4 or the Jetson flashing profile. Profiles are target-specific. A profile that only produces an image, such as `avocado provision dev` on Raspberry Pi 4 (see [Provision the Raspberry Pi 4](#provision-the-raspberry-pi-4)), changes nothing on a device until you write that image. The existing `/var` is erased only when the profile writes the medium.
+
+`avocado deploy` runs `avocadoctl runtime add` on the device against a TUF repository the CLI hosts. The runtime manifest names an OS bundle. When the build produced a new OS bundle, the device fetched it during the deploy. When the OS bundle was unchanged, the device fetched only the metadata, the manifest and the new extension images, and a new extension on a running qemux86-64 VM was added and merged without a reboot.
+
+On Jetson AGX Orin, an OS update writes only the root filesystem and kernel slots, because the board's `update.os_artifacts` names only `rootfs` (`APP`, `APP_b`) and `boot` (`A_kernel`, `B_kernel`). A kernel device tree change reaches the device by reflashing it, and so does anything in the QSPI bootloader: the Jetson provision asks for confirmation because it rewrites the QSPI firmware and erases the selected medium. See [Device tree overlays](/developer-reference/device-tree-overlays) for the overlay case.
+
+Runtime `var_files` are copied into the `/var` image when you run `avocado build` and reach a device only through `avocado provision`. To check, a build was provisioned with `var_files` source `seed/seed.txt` holding `seed-v2`, and the device copy at `/var/lib/seed/seed.txt` had SHA-256 `74445933dd43`. After the source file was changed to `seed-v3` (SHA-256 `ca2490ff0fd3`), `avocado build` and `avocado deploy dev` both exited 0 and reported "Runtime added successfully". The device copy still had `74445933dd43`, and it still did after a reboot.
+
+The reboot step of an OS update was not exercised for this guide. On the qemux86-64 test VM the deploy of a changed OS bundle stopped at slot activation because the image has no `efibootmgr`, and the device stayed on its first root filesystem slot.
+
+### How a deploy is signed and verified {#deploy-signing-and-rollback}
+
+This subsection comes from reading the avocado-cli 1.2.0 source. It was not run on a device. The checks the device makes are the ones listed under [What the device checks](#what-the-device-checks).
+
+**Which key signs.** Without `--connect-sign`, `avocado deploy` signs the TUF metadata on your machine. The key is the one the runtime's `signing.key` names. When the runtime names none, the CLI uses `dev-signing-key`, which it creates in your signing key registry on first use. The runtime's delegated targets are signed with `signing.content_key`, or with the signing key when no content key is set. TUF signing accepts only file keys.
+
+**How `root.json` reaches the device.** `avocado build` writes `root.json`, and a `1.root.json` copy, into the runtime's `/var` staging under `lib/avocado/metadata`. `avocado provision` builds the `/var` image from that staging, so the device gets its trust anchor at `/var/lib/avocado/metadata/root.json` when you provision it. The repository a deploy serves also carries a copy of the build's `root.json`, but the check under What the device checks uses the file in `/var`. What `avocado build` writes depends on the project:
+
+| Project                                         | `root.json` written by `avocado build`                                                                                                                      |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No `connect.org`                                | The signing key, or a generated `dev-signing-key`, trusted for the root, targets, snapshot and timestamp roles.                                             |
+| Connect project with a signing key              | The signing key for the root role and the Connect `server_key` for the targets, snapshot and timestamp roles. The build stops when `server_key` is missing. |
+| Connect project without a signing key (Level 0) | None. The build removes one left by an earlier build, and the CLI says the device gets its `root.json` from Connect when it is claimed.                     |
+
+When `server_key` is the signing key's own public key, one key holds every role and a local deploy verifies.
+
+**`--connect-sign`.** The CLI sends the artifact hashes to Connect's `sign-for-deploy` endpoint and writes the metadata Connect returns instead of signing locally. It needs a saved Connect login (`avocado login`; `AVOCADO_CONNECT_TOKEN` alone is not read for signing), `connect.org`, and a local signing key, because a build without one has no `root.json` and the deploy stops during hash collection. The help text says to use it for a device that has received a Connect OTA update. For the Connect side, see [Signing and trust](/developer-reference/avocado-connect-api/signing-trust) and [Code signing](/avocado-connect/code-signing).
+
+**A local deploy to a Connect device.** When `server_key` differs from the signing key, the CLI warns at build time that the device rejects a plain local deploy, and at deploy time that it may. That is the CLI's own statement. Whether a device rejects such a deploy was not tested.
+
+**What the CLI checks.** Before it signs, the deploy stops when the build has no `root.json`, and when an extension has `image.verity: true`, because a deploy does not publish dm-verity hash trees. Provision instead. It then runs `avocadoctl runtime add --url http://<host>:<port>` over SSH with host key checking off. The CLI does not read the device's trust anchor, so signatures are verified only on the device.
+
+For what happens when a new OS slot fails its post-boot check, see [Rollback](/avocado-os/security/update-architecture#rollback).
