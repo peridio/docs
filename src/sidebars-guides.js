@@ -26,6 +26,7 @@ const sidebars = {
         { type: 'link', label: 'OTA Updates', href: '/learn/missions/first-ota' },
         'remote-tunnel',
         'package-feeds',
+        'ros2-on-avocado',
         'feed-search',
         'linux-auto-mounting',
       ],

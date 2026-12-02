@@ -1,0 +1,123 @@
+---
+title: ROS 2 on Avocado OS
+description: Get ROS 2 packages onto an Avocado OS target, from the published add-on to a feed you build yourself.
+sidebar_position: 5.5
+copy_markdown: true
+---
+
+# ROS 2 on Avocado OS
+
+ROS 2 reaches an Avocado OS target as RPM packages from a feed. Choose the first rung of this ladder that covers your target:
+
+1. **The published add-on.** The distro feed publishes `ros2-jazzy` for some targets. You list it in `distro.feeds` and the CLI does the rest. Start here.
+2. **A shared hosted feed.** When the target has no published add-on, a team can host one feed on a web server and point every project at it.
+3. **Your own build from the factory template.** When neither exists for your target, you build the feed yourself.
+
+A request to the Avocado team for a missing add-on runs in parallel with any of these. It never blocks a project: pick the rung that works today and move to the add-on if it later covers your target.
+
+## Does my target publish ros2-jazzy?
+
+The distro feed lists what it publishes per target in a `targets.json` index. This command prints a line when the target publishes the add-on and nothing when it does not:
+
+```text
+curl -s https://repo.avocadolinux.org/<release>/<channel>/targets.json | grep -oE '"(target|sdk)/<target>-ros2-jazzy"'
+```
+
+Substitute your release, channel and target, for example `2026`, `edge` and `raspberrypi5`.
+
+Results checked on 2026-12-02. They change as the distro publishes more targets, so run the command again before you plan around them.
+
+| Channel | Target           | Publishes `ros2-jazzy`   |
+| ------- | ---------------- | ------------------------ |
+| edge    | raspberrypi5     | yes                      |
+| edge    | jetson-orin-nano | no                       |
+| edge    | jetson-orin-nx   | no                       |
+| edge    | jetson-agx-orin  | no                       |
+| edge    | jetson-agx-thor  | no                       |
+| next    | raspberrypi5     | no                       |
+| next    | jetson-orin-nano | no                       |
+| next    | jetson-orin-nx   | no                       |
+| next    | jetson-agx-orin  | no                       |
+| next    | jetson-agx-thor  | no                       |
+| stable  | raspberrypi5     | no (target not in index) |
+| stable  | jetson-orin-nano | no (target not in index) |
+| stable  | jetson-orin-nx   | no (target not in index) |
+| stable  | jetson-agx-orin  | no (target not in index) |
+| stable  | jetson-agx-thor  | no (target not in index) |
+
+Only `raspberrypi5` on `2026/edge` publishes `ros2-jazzy`. No Jetson target does in any channel.
+
+## Using the add-on
+
+When your target publishes the add-on, name it in `distro.feeds`. Do not add a `repos:` entry: a name that `repos:` does not define is an add-on feed that the distro feed publishes.
+
+```yaml
+distro:
+  release: 2026
+  channel: edge
+  feeds:
+    - ros2-jazzy
+```
+
+The CLI enables the add-on's target and SDK repositories from the distro feed. [Additional Feeds](/developer-reference/package-feeds#additional-feeds) describes the grammar, the priority order and the other feed types.
+
+For a target that does not publish the add-on, `avocado install` refuses before anything is written to the lock. This is the refusal for `jetson-orin-nano`, produced by avocado 1.2.0 on 2026-12-02:
+
+```text
+Error: Failed to install SDK dependencies
+
+Caused by:
+    distro.feeds: 'ros2-jazzy' is not defined in repos: and is not an add-on feed published for jetson-orin-nano
+      jetson-orin-nano has no add-on feeds
+      'ros2-jazzy' is published for: raspberrypi5
+```
+
+The refusal means the target needs the next rung of the ladder.
+
+## A shared hosted feed
+
+A team that builds the feed once can host it and let every project consume it. Declare it under `repos:` as a `url` feed and list it in `distro.feeds`.
+
+<!-- prettier-ignore -->
+{/* provisional: a url feed protected by basic authentication, with username and password read from env references, installs packages through avocado install */}
+
+:::caution[Not yet verified]
+A `url` feed protected by basic authentication, with the username and password read from `{{ env.NAME }}` references, installs packages through `avocado install`. This example has not been run end to end yet.
+
+```yaml
+distro:
+  release: 2026
+  channel: edge
+  feeds:
+    - ros2-jazzy-team
+
+repos:
+  ros2-jazzy-team:
+    url: 'https://feeds.example.com/ros2-jazzy/<snapshot>/<ros-pin>/$target'
+    username: '{{ env.ROS_FEED_USER }}'
+    password: '{{ env.ROS_FEED_PASSWORD }}'
+```
+
+:::
+
+Rules for a hosted feed:
+
+- **Credentials come from the environment.** Set `username` and `password` from `{{ env.NAME }}` references. Never put them in the address, because the address is part of the project file you commit.
+- **One address per published feed.** Name the distro snapshot and the ROS pin the feed was built against in its address, as in the example above. Publish a rebuilt feed at a new address. Never rewrite a published feed in place, because projects that pinned it would resolve different packages from one day to the next.
+- **Signatures are not checked by default.** dnf checks package signatures only when the feed configures a `gpgkey`. Without one, the feed's transport and access control are the only protection.
+- **Private sources need access control.** A feed built from sources you do not publish must sit behind authentication, and its address must not be public.
+
+## Building your own
+
+Build your own feed when your target has no published add-on and no shared feed covers it, or when you need a ROS pin or a package set the add-on does not carry.
+
+The factory template builds the feed from a ROS 2 package list and writes the result as a directory you can serve as a `url` feed or use as a `path:` feed.
+
+<!-- prettier-ignore -->
+{/* provisional: the factory template repository address is published and linked here */}
+
+:::caution[Not yet verified]
+The factory template is not public yet. Its repository address will be linked here once it is published.
+:::
+
+One measurement for scale: a 262-package Jazzy feed built in about 12 minutes on a 32-core x86_64 host, one run. Build time depends on the host, the package list and what is already cached, so treat the figure as one data point, not a promise.
