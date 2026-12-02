@@ -10,8 +10,8 @@ copy_markdown: true
 ROS 2 reaches an Avocado OS target as RPM packages from a feed. Choose the first rung of this ladder that covers your target:
 
 1. **The published add-on.** The distro feed publishes `ros2-jazzy` for some targets. You list it in `distro.feeds` and the CLI does the rest. Start here.
-2. **A shared hosted feed.** When the target has no published add-on, a team can host one feed on a web server and point every project at it.
-3. **Your own build from the factory template.** When neither exists for your target, you build the feed yourself.
+2. **A shared hosted feed.** When the target has no published add-on, a team can host one feed on a web server and point every project at it. Peridio also plans to serve ROS 2 packages as private feeds that a project lists with an organization entry; ask the Avocado team whether one covers your target.
+3. **Your own build from the factory template.** When neither exists for your target, you build the feed yourself. The factory template is private: ask the Avocado team for access.
 
 A request to the Avocado team for a missing add-on runs in parallel with any of these. It never blocks a project: pick the rung that works today and move to the add-on if it later covers your target.
 
@@ -61,7 +61,7 @@ distro:
 
 The CLI enables the add-on's target and SDK repositories from the distro feed. [Additional Feeds](/developer-reference/package-feeds#additional-feeds) describes the grammar, the priority order and the other feed types.
 
-For a target that does not publish the add-on, `avocado install` refuses before anything is written to the lock. This is the refusal for `jetson-orin-nano`, produced by avocado 1.2.0 on 2026-12-02:
+For a target that does not publish the add-on, `avocado install` refuses it. This is the refusal for `jetson-orin-nano`, produced by avocado 1.2.0 on 2026-12-02:
 
 ```text
 Error: Failed to install SDK dependencies
@@ -78,11 +78,7 @@ The refusal means the target needs the next rung of the ladder.
 
 A team that builds the feed once can host it and let every project consume it. Declare it under `repos:` as a `url` feed and list it in `distro.feeds`.
 
-<!-- prettier-ignore -->
-{/* provisional: a url feed protected by basic authentication, with username and password read from env references, installs packages through avocado install */}
-
-:::caution[Not yet verified]
-A `url` feed protected by basic authentication, with the username and password read from `{{ env.NAME }}` references, installs packages through `avocado install`. This example has not been run end to end yet.
+With avocado 1.2.0, a `url` feed that requires HTTP basic authentication installed packages through `avocado install` when its username and password came from `{{ env.NAME }}` references. This was checked once, against a local server.
 
 ```yaml
 distro:
@@ -98,13 +94,11 @@ repos:
     password: '{{ env.ROS_FEED_PASSWORD }}'
 ```
 
-:::
-
 Rules for a hosted feed:
 
 - **Credentials come from the environment.** Set `username` and `password` from `{{ env.NAME }}` references. Never put them in the address, because the address is part of the project file you commit.
 - **One address per published feed.** Name the distro snapshot and the ROS pin the feed was built against in its address, as in the example above. Publish a rebuilt feed at a new address. Never rewrite a published feed in place, because projects that pinned it would resolve different packages from one day to the next.
-- **Signatures are not checked by default.** dnf checks package signatures only when the feed configures a `gpgkey`. Without one, the feed's transport and access control are the only protection.
+- **The tested feed was unsigned.** The feed in the check above had no signed packages and configured no `gpgkey`, and its packages installed. If you need signatures checked, sign the packages and configure a `gpgkey` for the feed. This guide has not verified that setup. Without it, the feed's transport and access control are the only protection.
 - **Private sources need access control.** A feed built from sources you do not publish must sit behind authentication, and its address must not be public.
 
 ## Building your own
@@ -113,11 +107,8 @@ Build your own feed when your target has no published add-on and no shared feed 
 
 The factory template builds the feed from a ROS 2 package list and writes the result as a directory you can serve as a `url` feed or use as a `path:` feed.
 
-<!-- prettier-ignore -->
-{/* provisional: the factory template repository address is published and linked here */}
-
-:::caution[Not yet verified]
-The factory template is not public yet. Its repository address will be linked here once it is published.
+:::note[The template is private]
+The factory template is not a public repository. Ask the Avocado team for access, and use it only when neither the add-on nor a shared feed covers your target.
 :::
 
-One measurement for scale: a 262-package Jazzy feed built in about 12 minutes on a 32-core x86_64 host, one run. Build time depends on the host, the package list and what is already cached, so treat the figure as one data point, not a promise.
+One measurement for scale, from an earlier version of the template: its base set (ROS 2 core packages, 202 components in the runtime RPM) built in 4 minutes 28 seconds on a 32-CPU x86_64 host with Avocado CLI 1.2.0 and warm caches, one run. Build time depends on the host, the package list and what is already cached, so treat the figure as one data point, not a promise.
