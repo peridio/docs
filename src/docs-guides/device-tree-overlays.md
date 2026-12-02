@@ -10,7 +10,7 @@ description: 'Declare a device-tree overlay in an extension and avocado build co
 
 **NVIDIA Jetson (Tegra) is the one target this page documents, and the only one proven on hardware.** Other targets are not covered here: their delivery paths have not been confirmed on a board, and this page does not describe a mechanism nobody has watched work.
 
-The Jetson delivery hook ships in the `2024` release's BSP. The hook package `avocado-dtc-overlay-deliver` is not published in the `2026` Jetson feed as of edge snapshots 227 (AGX Orin) and 226 (Orin Nano) and `next` snapshots 740 (AGX Orin) and 714 (Orin Nano), so a Jetson project on `release: 2026` (the `avocado init` default) that declares an overlay fails: `avocado install` cannot find the hook package `avocado-dtc-overlay-deliver`. Set `distro.release: 2024` for the Jetson flow on this page.
+The Jetson delivery hook ships in the `2024` release's BSP. The hook package `avocado-dtc-overlay-deliver` is not published in the `2026` Jetson feed as of edge snapshots 227 (AGX Orin) and 226 (Orin Nano) and `next` snapshots 740 (AGX Orin) and 714 (Orin Nano), so a Jetson project on `release: 2026` (the `avocado init` default) that declares an overlay fails: `avocado install` cannot find the hook package `avocado-dtc-overlay-deliver`. Set `distro.release: 2024` for the Jetson flow on this page, except for [overlays on a carrier that supplies its own device tree](#jetson-carrier-merge), which needs release 2026 builds that include the delivery hook.
 
 :::
 
@@ -29,11 +29,11 @@ This guide covers:
 
 The declaration is portable; the delivery mechanism is not. Each BSP layer installs its own delivery hook, so what happens to the compiled blob differs by board - including how you ship a _change_ to an overlay later.
 
-| Target                                      | Status                             | Delivery mechanism                                       | Updating an overlay                                       |
-| ------------------------------------------- | ---------------------------------- | -------------------------------------------------------- | --------------------------------------------------------- |
-| `jetson-orin-nano-devkit` (and other Tegra) | **Working** - verified on hardware | Merged into the base DTB at build time with `fdtoverlay` | **Reflash** - see [Jetson](#jetson-tegra)                 |
-| `qemux86-64`                                | Not applicable                     | None - x86 boots via ACPI and has no device tree         | n/a                                                       |
-| Any other target                            | Not documented yet                 | Varies by BSP                                            | Build fails by design - see [below](#unsupported-targets) |
+| Target                                      | Status                             | Delivery mechanism                                       | Updating an overlay                                                                                                                  |
+| ------------------------------------------- | ---------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `jetson-orin-nano-devkit` (and other Tegra) | **Working** - verified on hardware | Merged into the base DTB at build time with `fdtoverlay` | **Reflash**, or an OS update on builds with the `dtb` artifact (not yet verified on an AGX Orin board) - see [Jetson](#jetson-tegra) |
+| `qemux86-64`                                | Not applicable                     | None - x86 boots via ACPI and has no device tree         | n/a                                                                                                                                  |
+| Any other target                            | Not documented yet                 | Varies by BSP                                            | Build fails by design - see [below](#unsupported-targets)                                                                            |
 
 The Jetson row has been confirmed by reading the device tree of a running kernel on the board. Other boards will be documented as each one is verified the same way - see [Confirming the overlay applied](#confirming-the-overlay-applied) for why a green build is not evidence that an overlay reached a kernel.
 
@@ -268,7 +268,7 @@ The hook delivers your declared overlays another way: it merges the declared ove
 
 Two consequences:
 
-**Changing an overlay requires a reflash, not an image update.** The overlay is baked into a signed DTB living in a flash partition, so it only moves through the provisioning path. This is the one place the platforms genuinely diverge for a user, and it belongs in your own deployment planning.
+**Changing an overlay requires a reflash, unless the build declares the `dtb` OS artifact.** The overlay is baked into a signed DTB living in a flash partition, so it moves through the provisioning path. On Orin Nano and AGX Orin builds that declare the `dtb` artifact, an OS update also writes the merged tree to the inactive `kernel-dtb` slot; this is not yet verified on an AGX Orin board, and the boot overlay lists in the QSPI bootloader still need a reflash. This is the one place the platforms genuinely diverge for a user, and it belongs in your own deployment planning.
 
 **Declaration order is load-bearing.** `fdtoverlay` applies overlays in the order declared, so an overlay targeting a node that an earlier overlay created must come after it.
 
@@ -324,6 +324,31 @@ A property that differs between the two was changed after you flashed.
 This behaviour was measured on one AGX Orin dev kit with one BSP release, by reading the device tree back from the `kernel-dtb` partition and from `/sys/firmware/fdt` and by replaying the lists offline. UEFI's source was not read, and other boards and BSP releases were not checked.
 
 :::
+
+### Overlays on a carrier that supplies its own device tree {#jetson-carrier-merge}
+
+**This section applies to release 2026 builds that include the delivery hook.** On `release: 2024` the hook refuses both carrier shapes below (`refuse_carrier_dtb_override` in the `scarthgap` hook), so a 2024 project with a carrier device tree gets a build error and no merge. The 2026 feeds listed at the top of this page do not carry the hook yet, so this workflow is not available from them until a feed that includes it is published.
+
+A carrier extension can ship its own device tree in the carrier slot (the `carrier-bsp/` directory the extension contributes). The flash then writes the carrier's tree, not the stock BSP's, so the hook merges your overlays into the tree the carrier selects. There are two shapes:
+
+- **Shape A:** the carrier slot ships a file named like the base DTB and does not redirect. The hook merges into the carrier's copy and publishes the result under the base name.
+- **Shape B:** `carrier.env` in the carrier slot sets `CARRIER_ENV_DTBFILE` to another tree. The hook merges into that tree and publishes the result under that name. The tree is looked up in the carrier slot first and in the stock BSP second.
+
+A carrier slot with only unrelated files, or no carrier at all, merges into the stock base tree as described above.
+
+The hook refuses three carrier setups rather than guess, because a wrong guess merges into a tree the flash never writes. Each fails the build with the prefix `[ERROR] device-tree-overlay-deliver (tegra):` and nothing is merged:
+
+- The slot ships the base DTB and also sets `CARRIER_ENV_DTBFILE` to a different tree. The message ends `two different trees are selected, so there is no safe tree to merge into. Keep either the file or the redirect`. Keep one of the two.
+- `CARRIER_ENV_DTBFILE` names a tree that exists neither in the carrier slot nor in the stock BSP. The message ends `the tree the flash writes cannot be found, so nothing is merged`.
+- `CARRIER_ENV_DTBFILE` is not a plain file name: empty, containing `/`, or `.` or `..`. The message ends `the tree the flash writes cannot be identified, so nothing is merged`.
+
+When a carrier slot decided the tree, the build log line names it:
+
+```text
+device-tree-overlay-deliver: delivered 2 overlay(s) merged into <name> from carrier slot <dir> for <platform>: <overlay names>
+```
+
+Without a carrier slot the line has no `from carrier slot` part. The directory in that line is the carrier slot that selected the tree, not necessarily the directory the hook read it from. In shape B the hook falls back to the stock BSP when the redirected tree is absent from the slot, and the line still names the slot. When a merged overlay does not show up on the board, check the slot directory for the file the carrier selected, and if it is not there, look for it in the stock BSP.
 
 ## Unsupported targets
 

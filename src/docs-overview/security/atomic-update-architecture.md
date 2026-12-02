@@ -46,13 +46,13 @@ The two release lines ship different manifests, so the answer depends on the rel
 | NanoPi R5S, AMD x86-64, arm64 UEFI                                                                        | Not available                                   | `boot` and `rootfs`                            |
 | Alif E8, reComputer J301x and J401x, FR202, reTerminal, reTerminal DM, STM32MP25-DK, Grinn Astra 1680 SBC | No OS update                                    | No OS update                                   |
 
-On AGX Orin the `rootfs` and `boot` artifacts go to `APP`/`APP_b` and `A_kernel`/`B_kernel`. No Jetson manifest writes a device tree, QSPI or bootloader image.
+On AGX Orin the `rootfs` and `boot` artifacts go to `APP`/`APP_b` and `A_kernel`/`B_kernel`. On builds that declare a `dtb` artifact the Orin Nano and AGX Orin manifests also write a device tree to `A_kernel-dtb`/`B_kernel-dtb`. No Jetson manifest writes a QSPI or bootloader image.
 
 "No OS update" means the board's manifest has no `update` section. stone then builds the OS bundle without one, and `avocadoctl` refuses it with `Bundle has no update section`. Those boards take extension updates only.
 
 The bootloader and device tree are therefore not part of an A/B slot on every board. Check your board's manifest on your release before assuming either way.
 
-On Jetson AGX Orin an OS update does not write the kernel device tree or the QSPI bootloader, because neither is in the board's `update.os_artifacts`. A device tree change reaches a device by reflashing it, which means provisioning the device again. See [Device tree overlays](/developer-reference/device-tree-overlays) for what that means when you add an overlay.
+On Jetson AGX Orin an OS update does not write the QSPI bootloader, because it is not in the board's `update.os_artifacts`; that needs a reflash. A `dtb` artifact in the manifest writes the kernel device tree to the inactive `kernel-dtb` slot. That is not yet verified on an AGX Orin board: slot selection, whether UEFI boots the active slot's tree, and rollback after a bad tree are untested. See [Device tree overlays](/developer-reference/device-tree-overlays) for what that means when you add an overlay.
 
 ### Update flow
 
