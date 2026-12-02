@@ -33,7 +33,7 @@ import HardwareHero from '@site/src/components/HardwareHero'
 
 ## Overview
 
-The Raspberry Pi Zero 2 W, paired with Avocado OS, delivers a production-ready Linux platform in the smallest Raspberry Pi form factor. The quad-core Cortex-A53 at 1GHz provides 5x the performance of the original Zero, while maintaining the same 65x30mm footprint that fits into the tightest enclosures. With onboard Wi-Fi and Bluetooth, a HAT-compatible 40-pin GPIO header, and CSI camera connector, the Zero 2 W packs meaningful compute and connectivity into a board that weighs just 10 grams. Avocado OS transforms this low-cost board into a secure, OTA-updatable production device — immutable root filesystem, atomic updates, and long-term support at a $15 price point.
+The Raspberry Pi Zero 2 W, paired with Avocado OS, delivers a production-ready Linux platform in the smallest Raspberry Pi form factor. The quad-core Cortex-A53 at 1GHz provides 5x the performance of the original Zero, while maintaining the same 65x30mm footprint that fits into the tightest enclosures. With onboard Wi-Fi and Bluetooth, a HAT-compatible 40-pin GPIO header, and CSI camera connector, the Zero 2 W packs meaningful compute and connectivity into a board that weighs just 10 grams. Avocado OS turns this low-cost board into a secure production device that you can update over the air. It has an immutable root filesystem, atomic updates and long-term support at a $15 price point.
 
 ## Specifications
 
@@ -111,7 +111,7 @@ Follow the [Any Supported Target](/learn/get-started/any-target) instructions un
 Build the project and execute the provisioning procedure. This will build the system image and flash it to your target hardware.
 
 :::note Provisioning on a Linux host
-If your Linux desktop auto-mounts removable media, disable it first — see [Linux Auto-Mounting](/developer-reference/linux-auto-mounting).
+If your Linux desktop auto-mounts removable media, disable it first. See [Linux Auto-Mounting](/developer-reference/linux-auto-mounting).
 :::
 
 ```bash title="Host machine"
@@ -124,3 +124,66 @@ avocado provision dev --profile sd
 After provisioning completes, insert the SD card into your target device and power it on.
 
 The device will boot from the SD card with the provisioned system. The `root` user is passwordless in the `dev` runtime used by this guide.
+
+## Connect over Wi-Fi
+
+The Zero 2 W has no Ethernet port, but it does not need one to reach Avocado Connect. The base image includes the drivers and firmware for the onboard radio. It does not include a Wi-Fi client. You add the client to your runtime as an extension in `avocado.yaml`, the same way you add any other part of the OS.
+
+Before you start, check these points:
+
+- The Zero 2 W is supported on the 2024 release. Support on the 2026 release is in progress. If the rest of your project uses 2026, use a [per-target override](/developer-reference/avocado-cli/configuration#release-and-channel-per-target) to keep this board on 2024.
+- The radio is 802.11 b/g/n and works on 2.4 GHz networks only. It cannot join a 5 GHz network.
+
+This example adds a `wifi-station` extension with `wpa_supplicant`. The `avocado-bsp` extension supplies the `brcmfmac` drivers and the Broadcom firmware, so the Wi-Fi extension does not repeat them.
+
+```yaml title="avocado.yaml"
+distro:
+  release: 2024
+  channel: edge
+
+runtimes:
+  dev:
+    # Keep the extensions your runtime already has and add wifi-station.
+    # avocado-ext-sshd-dev is the SSH server that avocado deploy and the
+    # SSH credentials method use.
+    extensions:
+      - avocado-ext-dev
+      - avocado-ext-sshd-dev
+      - avocado-bsp-{{ avocado.target.board }}
+      - wifi-station
+
+extensions:
+  wifi-station:
+    types:
+      - sysext
+      - confext
+    version: '0.1.0'
+    # The unit, its start script, the networkd file for wlan0 and the
+    # wpa_supplicant config. Copy overlay/ from the reference unchanged.
+    overlay: overlay
+    enable_services:
+      - wifi-station.service
+    # Restart Wi-Fi when a deploy changes the extension.
+    on_merge:
+      - systemctl restart --no-block wifi-station.service
+    on_unmerge:
+      - systemctl stop --no-block wifi-station.service
+    packages:
+      wpa-supplicant: '*'
+      iw: '*'
+      # The 2024 BSP does not include the regulatory database.
+      wireless-regdb-static: '*'
+```
+
+### Wi-Fi credentials
+
+The [Pi Wi-Fi reference](https://github.com/avocado-linux/references/tree/main/pi-wifi) supports two ways to give the device its credentials. It works on the Pi 4, Pi 5 and Zero 2 W, and keeps the Zero 2 W on 2024 with a per-target override.
+
+- **Over SSH (recommended once the device is on a network).** After you flash the device, a script on your machine derives the WPA key and writes it to `/var` over SSH. The credentials stay out of the image and out of git. The Zero 2 W has no Ethernet port, so this needs a network link you have already set up.
+- **In the extension overlay.** You replace the placeholder values in the extension's config file before you run `avocado build`. On a new Zero 2 W there is often no network for SSH, so this is the usual first step. The credentials then go into every image you build and into git if you commit the file, so use a network where this is acceptable.
+
+If both exist, the `/var` credentials win. The reference needs Avocado CLI 1.1.0 or later. To start a new project from it:
+
+```bash title="Host machine"
+avocado init --reference pi-wifi --target raspberrypi0-2w my-project
+```
