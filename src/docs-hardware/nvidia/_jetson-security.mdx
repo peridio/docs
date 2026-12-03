@@ -12,6 +12,13 @@ initramfs:
     avocado-pkg-initramfs: '*'
     optee-ftpm-init: '*'
 
+rootfs:
+  packages:
+    avocado-pkg-rootfs: '*'
+    optee-client: '*'
+    optee-ftpm-init: '*'
+    kernel-module-tpm-ftpm-tee: '*'
+
 runtimes:
   prod:
     var:
@@ -21,5 +28,9 @@ runtimes:
 ```
 
 The OP-TEE fTPM that `hardware: tpm2` binds to is opt-in on Jetson: the machine definitions do not install it by default. Without `optee-ftpm-init` in `initramfs.packages` the initramfs has no TEE supplicant and no persistent fTPM store, so `tpm2` fails closed and `auto` falls back to the Argon2id key. With it, the store is formatted on the first boot and the TPM keeps its identity across reboots. That was checked on a Jetson AGX Orin: the endorsement key and the storage root key were the same after a reboot, and the lockout counter stayed at 0. Sealing `/var` to the fTPM, and a power cycle while the store is in use, were not part of that check.
+
+The two `optee-ftpm-init` entries do different jobs. The one in `initramfs.packages` starts the supplicant and prepares the store before the root filesystem is mounted. The `rootfs.packages` entries keep it running after the hand-over: `optee-client` supplies `tee-supplicant`, and `kernel-module-tpm-ftpm-tee` is the driver that exposes the TPM as `/dev/tpm0`. Add all four, as shown above.
+
+This applies to every Jetson runtime that boots with a TPM, not only those that encrypt `/var`. Without the opt-in the fTPM has no store and starts in dictionary-attack lockout (`TPM_RC_LOCKOUT`, `0x921`), and the first boot can stall in `systemd-tpm2-setup.service` with no timeout. If a Jetson sits at that unit on its first boot, add the four entries above and rebuild.
 
 The first boot encrypts the flashed `/var` in place, so seeded content - subvolumes, `var_files`, primed Docker images - survives. See [Encrypted /var](/developer-reference/security/encrypted-var).
