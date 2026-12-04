@@ -13,6 +13,7 @@ Your device must already run Avocado OS. If it does not, provision it first. See
 
 ## Requirements
 
+- You use the latest version of the Avocado CLI.
 - Your machine and the device are on the same local network.
 - The runtime that you deploy includes `avocado-ext-sshd-dev`. The `dev` runtime that `avocado init` creates includes it.
 - You can log in to the device as `root` over SSH.
@@ -67,7 +68,7 @@ Use these steps if your project has no `connect` block and the device is not in 
 To make more changes, do steps 1 to 4 again. You do not need to run `avocado provision` again.
 
 :::note
-If you ran `avocado connect init`, but the device is not claimed yet, a plain `avocado deploy` stops with `No root.json found`. Wait until the device is claimed and shows in Connect. Then use [Deploy to a device that Connect has claimed](#connect-claimed-devices).
+If you ran `avocado connect init`, but the device is not claimed yet, a plain `avocado deploy` stops with `No root.json found`. Wait until the device is claimed and shows in Connect. If you provisioned the device before you ran `avocado connect init`, provision it again so that Connect can claim it. Then use [Deploy to a device that Connect has claimed](#connect-claimed-devices).
 :::
 
 ## Deploy to a device that Connect has claimed {#connect-claimed-devices}
@@ -191,7 +192,8 @@ Runtime `var_files` get to a device only through `avocado provision`. See [Seedi
 | Error or symptom                                                                                           | Cause                                                                                                                   | Fix                                                                                                        |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `the SSH connection to ... failed or was lost (ssh exit code 255)`                                         | The device is not reachable over SSH, or it changed its IP address during the update.                                   | Make sure that `ssh root@<device-ip>` works. If the update started, run `avocadoctl status` on the device. |
-| `repo server did not become reachable on port ...`                                                         | A firewall on your machine blocks the HTTP server of the deploy.                                                        | Let the device connect to your machine on that port, then deploy again.                                    |
+| `repo server did not become reachable on port ...`                                                         | The HTTP server of the deploy did not start in the SDK container.                                                       | Stop a deploy container that is left from an earlier run. Then deploy again with `--verbose`.              |
+| `Device update failed with exit code ...`                                                                  | The device cannot download the update from your machine. A firewall on your machine can block it.                       | Let the device connect to your machine on the port of the deploy, then deploy again.                       |
 | `Could not determine host IP address`, or `could not determine a LAN IP the device can reach this host on` | The CLI cannot find the IP address of your machine that the device can reach.                                           | Set `AVOCADO_DEPLOY_REPO_HOST` to that IP address, then deploy again.                                      |
 | `No root.json found at .../metadata/root.json`                                                             | The project has a `connect` block, and the runtime has no `signing.key`, or you did not build again after you added it. | Do steps 3 to 5 of [Deploy to a device that Connect has claimed](#connect-claimed-devices).                |
 | `Signing key is configured but connect.server_key is missing`                                              | `connect.server_key` is not in `avocado.yaml`.                                                                          | Do step 2. Do not run `promote-root`.                                                                      |
