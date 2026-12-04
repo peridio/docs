@@ -39,7 +39,7 @@ curl -X POST "https://connect.peridio.com/api/orgs/$ORG_ID/invitations" \
   -d '{"email": "teammate@example.com", "role": "member"}'
 ```
 
-List members with `GET /api/orgs/$ORG_ID/members`, list invitations with `GET /api/orgs/$ORG_ID/invitations`, and revoke one with `DELETE /api/orgs/$ORG_ID/invitations/<INVITATION_ID>`. See the [Administration API](/developer-reference/avocado-connect-api/administration) for role changes and member removal.
+List members with `GET /api/orgs/$ORG_ID/members`, list invitations with `GET /api/orgs/$ORG_ID/invitations`, and revoke one with `DELETE /api/orgs/$ORG_ID/invitations/<INVITATION_ID>`. See the [Administration API](https://connect.peridio.com/api/docs) for role changes and member removal.
 
 Removing a member also removes them from the organization's groups and revokes their API tokens scoped to the organization.
 
