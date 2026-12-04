@@ -122,9 +122,12 @@ runtimes:
     # highlight-added-end
 ```
 
-### Step 5: Build again
+### Step 5: Change your project and build
+
+Make your change. For example, add `tcpdump` to the `app` extension, as in [step 1 of the unclaimed flow](#deploy-unclaimed). Step 7 uses this change to show that the device installed the new build. Then install the dependencies and build:
 
 ```bash
+avocado install
 avocado build
 ```
 
