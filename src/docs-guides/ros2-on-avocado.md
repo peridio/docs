@@ -9,7 +9,7 @@ copy_markdown: true
 
 ROS 2 reaches an Avocado OS target as RPM packages from a feed. Choose the first rung of this ladder that covers your target:
 
-1. **The published add-on.** The distro feed publishes `ros2-jazzy` for some targets. You list it in `distro.feeds` and the CLI does the rest. Start here.
+1. **The published add-on.** The distro feed publishes `ros2-jazzy` for some targets. You list it in `distro.feeds` to enable its repositories, then declare the ROS 2 packages you need in an extension and include that extension in your runtime. Start here.
 2. **A shared hosted feed.** When the target has no published add-on, a team can host one feed on a web server and point every project at it. Peridio also plans to serve ROS 2 packages as private feeds that a project lists with an organization entry; ask the Avocado team whether one covers your target.
 3. **Your own build from the factory template.** When neither exists for your target, you build the feed yourself. The factory template is private: ask the Avocado team for access.
 
@@ -20,10 +20,12 @@ A request to the Avocado team for a missing add-on runs in parallel with any of 
 The distro feed lists what it publishes per target in a `targets.json` index. This command prints a line when the target publishes the add-on and nothing when it does not:
 
 ```text
-curl -s https://repo.avocadolinux.org/<release>/<channel>/targets.json | grep -oE '"(target|sdk)/<target>-ros2-jazzy"'
+curl -fsS https://repo.avocadolinux.org/<release>/<channel>/targets.json | grep -oE '"(target|sdk)/<target>-ros2-jazzy"'
 ```
 
 Substitute your release, channel and target, for example `2026`, `edge` and `raspberrypi5`.
+
+An error message from `curl` means the check did not run. No output after a successful fetch means the target does not publish the add-on.
 
 Results checked on 2026-12-02. They change as the distro publishes more targets, so run the command again before you plan around them.
 
@@ -49,7 +51,7 @@ Only `raspberrypi5` on `2026/edge` publishes `ros2-jazzy`. No Jetson target does
 
 ## Using the add-on
 
-When your target publishes the add-on, name it in `distro.feeds`. Do not add a `repos:` entry: a name that `repos:` does not define is an add-on feed that the distro feed publishes.
+When your target publishes the add-on, name it in `distro.feeds` to enable its repositories. Do not add a `repos:` entry: a name that `repos:` does not define is an add-on feed that the distro feed publishes.
 
 ```yaml
 distro:
@@ -59,7 +61,28 @@ distro:
     - ros2-jazzy
 ```
 
-The CLI enables the add-on's target and SDK repositories from the distro feed. [Additional Feeds](/developer-reference/package-feeds#additional-feeds) describes the grammar, the priority order and the other feed types.
+The CLI enables the add-on's target and SDK repositories from the distro feed. That does not select or install any ROS 2 package. Declare the packages you need in an extension and include the extension in your runtime, as the reference project does with `demo-nodes-cpp` and the Fast DDS RMW (`rmw-fastrtps-cpp`):
+
+```yaml
+runtimes:
+  dev:
+    extensions:
+      - ros2-demo
+    packages:
+      avocado-runtime: '*'
+
+extensions:
+  ros2-demo:
+    types:
+      - sysext
+      - confext
+    version: '0.1.0'
+    packages:
+      demo-nodes-cpp: '*'
+      rmw-fastrtps-cpp: '*'
+```
+
+[Additional Feeds](/developer-reference/package-feeds#additional-feeds) describes the grammar, the priority order and the other feed types.
 
 For a target that does not publish the add-on, `avocado install` refuses it. This is the refusal for `jetson-orin-nano`, produced by avocado 1.2.0 on 2026-12-02:
 
