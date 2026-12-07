@@ -58,4 +58,4 @@ curl -X POST "https://connect.peridio.com/api/orgs/$ORG_ID/projects/$PROJECT_ID/
   -d '{"group_id": "<GROUP_ID>"}'
 ```
 
-Revoke a grant with `DELETE` on `…/access/users/<USER_ID>` or `…/access/groups/<GROUP_ID>`. To turn organization-wide access off, update the project with `PUT /api/orgs/$ORG_ID/projects/$PROJECT_ID` and the body `{"project": {"everyone_enabled": false}}`. For a cohort, send `{"cohort": {"everyone_enabled": false}}` to `PUT …/projects/$PROJECT_ID/cohorts/$COHORT_ID`. See the [Projects & Cohorts API](/developer-reference/avocado-connect-api/projects-cohorts) for every endpoint.
+Revoke a grant with `DELETE` on `…/access/users/<USER_ID>` or `…/access/groups/<GROUP_ID>`. To turn organization-wide access off, update the project with `PUT /api/orgs/$ORG_ID/projects/$PROJECT_ID` and the body `{"project": {"everyone_enabled": false}}`. For a cohort, send `{"cohort": {"everyone_enabled": false}}` to `PUT …/projects/$PROJECT_ID/cohorts/$COHORT_ID`. See the [Projects & Cohorts API](https://connect.peridio.com/api/docs) for every endpoint.
