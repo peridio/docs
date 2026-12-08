@@ -43,6 +43,22 @@ const config = {
       '@docusaurus/plugin-client-redirects',
       {
         redirects: [
+          // The Connect API reference moved to connect.peridio.com/api/docs.
+          {
+            from: [
+              '/developer-reference/avocado-connect-api/administration',
+              '/developer-reference/avocado-connect-api/authentication-tokens',
+              '/developer-reference/avocado-connect-api/deployments',
+              '/developer-reference/avocado-connect-api/devices',
+              '/developer-reference/avocado-connect-api/events-webhooks',
+              '/developer-reference/avocado-connect-api/projects-cohorts',
+              '/developer-reference/avocado-connect-api/provisioning',
+              '/developer-reference/avocado-connect-api/remote-access',
+              '/developer-reference/avocado-connect-api/runtimes',
+              '/developer-reference/avocado-connect-api/signing-trust',
+            ],
+            to: '/developer-reference/avocado-connect-api/overview',
+          },
           // Rubik Pi 3 graduated from Under Evaluation to a supported target.
           {
             from: '/hardware/under-evaluation/rubik-pi-3',

@@ -13,7 +13,6 @@
     "og": "node scripts/og-cards.mjs",
     "og:check": "node scripts/og-cards.mjs --check",
     "test": "node --test \"scripts/*.test.js\" \"scripts/thumbnails/*.test.js\" \"src/theme/BlogPostItems/*.test.js\" \"src/components/Learn/*.test.js\" \"src/components/DevKitMatcher/*.test.js\" \"scripts/og/*.test.mjs\"",
-    "build-connect-api": "node scripts/build-connect-api.js && prettier --write docs-guides/avocado-connect-api",
     "build": "bash scripts/build.sh",
     "swizzle": "docusaurus swizzle",
     "deploy": "docusaurus deploy",

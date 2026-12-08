@@ -62,7 +62,7 @@ curl -X POST "https://connect.peridio.com/api/orgs/$ORG_ID/claim_tokens" \
   -d '{"claim_token": {"name": "production-batch-1", "cohort_id": "<COHORT_ID>", "max_uses": 10}}'
 ```
 
-The response includes the raw `token` and the `claim_url` devices use to enroll. List a project's tokens with `GET /api/orgs/$ORG_ID/projects/$PROJECT_ID/claim_tokens`. See the [Provisioning API](/developer-reference/avocado-connect-api/provisioning) for every field.
+The response includes the raw `token` and the `claim_url` devices use to enroll. List a project's tokens with `GET /api/orgs/$ORG_ID/projects/$PROJECT_ID/claim_tokens`. See the [Provisioning API](https://connect.peridio.com/api/docs) for every field.
 
 Devices redeem the token by calling `POST /api/device/claim` on first boot. The Avocado agent does this automatically; you don't need to call it yourself.
 
