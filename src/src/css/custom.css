@@ -26,7 +26,7 @@
   }
 }
 
-/* Center sidebar + content as a unit, like Roboflow */
+/* Center sidebar + content as a unit */
 [class*="docRoot"] {
   max-width: 1400px !important;
   margin: 0 auto !important;
