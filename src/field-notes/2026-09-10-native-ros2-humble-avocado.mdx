@@ -36,6 +36,12 @@ This guest field note comes from the GOAT Racer team and documents our experienc
 
 **TL;DR** — We built a ROS 2 Humble extension using Avocado, packaged it as an RPM, and consumed it in our Jetson Orin Nano based robotics product. Avocado packages the ROS underlay and the two nodes as separate system extensions, with systemd starting the nodes when the runtime boots. The ROS graph runs directly on the device without an application container. On hardware, both services started and exchanged advancing messages on `/avocado/chatter`.
 
+:::tip
+
+Choosing how to get ROS 2 onto your target, start with [ROS 2 on Avocado OS](/developer-reference/ros2-on-avocado), which checks whether your target already has a published ROS 2 feed before you build one.
+
+:::
+
 {/* truncate */}
 
 <figure style={{ margin: '0 0 2rem' }}>
