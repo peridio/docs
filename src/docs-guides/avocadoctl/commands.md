@@ -160,7 +160,7 @@ avocadoctl serve --address unix:/tmp/avocadoctl.sock
 
 ### `avocadoctl status`
 
-Displays the active runtime information including its name, version, short ID, rootfs build ID, and initramfs build ID. Also shows the status of all currently merged extensions.
+Displays the active runtime information including its name, version, short ID, rootfs build ID, and initramfs build ID. Also shows the status of all currently merged extensions. While an OS update waits for a reboot, it also prints `Reboot pending: <name> <version> (<short id>)`.
 
 ```
 avocadoctl status [OPTIONS]
@@ -484,7 +484,7 @@ Activates a staged runtime, making it the current active runtime. The ID can be 
 The activation process:
 
 1. Resolves the runtime by ID prefix.
-2. If the runtime includes an OS bundle with a different `os_build_id` than the running system, an OS update is applied and a reboot is required.
+2. If the runtime includes an OS bundle with a different `os_build_id` than the running system, an OS update is applied and a reboot is required. The reboot follows the `reboot` setting and the `--reboot` and `--no-reboot` flags.
 3. If no OS change is needed, the `active` symlink is atomically switched and extensions are refreshed.
 
 See [Activation Process](/developer-reference/avocadoctl/runtime-management/activation-process) for full details.
@@ -498,6 +498,15 @@ avocadoctl runtime activate [OPTIONS] <ID>
 | Argument | Description                      |
 | -------- | -------------------------------- |
 | `ID`     | Runtime ID or unambiguous prefix |
+
+#### Options
+
+| Option        | Description                                      |
+| ------------- | ------------------------------------------------ |
+| `--reboot`    | Reboot after an OS update, without asking        |
+| `--no-reboot` | Do not reboot after an OS update, without asking |
+
+`--reboot` and `--no-reboot` are mutually exclusive and override the `reboot` setting. See [Reboot Behavior](/developer-reference/avocadoctl/runtime-management/activation-process#reboot-behavior).
 
 #### Examples
 
@@ -526,10 +535,14 @@ avocadoctl runtime add [OPTIONS] (--url <URL> | --manifest <PATH>)
 
 #### Options
 
-| Option              | Description                        |
-| ------------------- | ---------------------------------- |
-| `--url <URL>`       | TUF repository URL                 |
-| `--manifest <PATH>` | Path to local `manifest.json` file |
+| Option              | Description                                      |
+| ------------------- | ------------------------------------------------ |
+| `--url <URL>`       | TUF repository URL                               |
+| `--manifest <PATH>` | Path to local `manifest.json` file               |
+| `--reboot`          | Reboot after an OS update, without asking        |
+| `--no-reboot`       | Do not reboot after an OS update, without asking |
+
+`--reboot` and `--no-reboot` are mutually exclusive and override the `reboot` setting. Without a flag, `avocadoctl` asks `Reboot now? [y/N]` on a terminal, and the `reboot` setting decides otherwise. See [Reboot Behavior](/developer-reference/avocadoctl/runtime-management/activation-process#reboot-behavior).
 
 #### Examples
 

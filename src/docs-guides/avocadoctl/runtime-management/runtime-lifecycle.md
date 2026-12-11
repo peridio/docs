@@ -18,7 +18,7 @@ While a reboot is pending:
 - The runtime listing marks the entry "reboot pending", and the List and Inspect replies carry `pendingReboot: true` on it.
 - With `reboot = "manual"`, the device keeps running until the operator reboots. With `reboot = "auto"`, the device reboots on its own or after you confirm the prompt.
 - Adding or activating the pending runtime again is a no-op: it reports that a reboot is required and writes nothing.
-- Adding or activating any other runtime is refused with the `RebootPending` error, which names the pending runtime. This includes an extension-only update, because the boot pass would otherwise promote the pending runtime over it.
+- Adding a runtime from a TUF URL or activating any other runtime is refused with the `RebootPending` error, which names the pending runtime. This includes an extension-only update, because the boot pass would otherwise promote the pending runtime over it.
 - The trial and rejected phases keep their own refusals unchanged.
 
 ## Adding a Runtime

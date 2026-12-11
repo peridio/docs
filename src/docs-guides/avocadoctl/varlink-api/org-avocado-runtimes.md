@@ -35,7 +35,8 @@ type Runtime (
     extensions: []ManifestExtension,
     active: bool,
     osBuildId: ?string,
-    initramfsBuildId: ?string
+    initramfsBuildId: ?string,
+    pendingReboot: ?bool
 )
 
 # List all available runtimes
@@ -43,7 +44,9 @@ method List() -> (runtimes: []Runtime)
 
 # Add a runtime from a TUF repository URL (authToken: optional bearer token for protected endpoints)
 # Supports streaming: client may set more=true to receive per-message progress
-method AddFromUrl(url: string, authToken: ?string, artifactsUrl: ?string) -> (message: string, done: bool, runtime: ?Runtime)
+method AddFromUrl(url: string, authToken: ?string, artifactsUrl: ?string) -> (message: string, done: bool, runtime: ?Runtime,
+    # true when the update needs a reboot to take effect, whichever the reboot setting is
+    rebootRequired: ?bool)
 
 # Add a runtime from a local manifest file
 # Supports streaming: client may set more=true to receive per-message progress
@@ -54,7 +57,9 @@ method Remove(id: string) -> ()
 
 # Activate a staged runtime by ID (or prefix)
 # Supports streaming: client may set more=true to receive per-message progress
-method Activate(id: string) -> (message: string, done: bool, runtime: ?Runtime)
+method Activate(id: string) -> (message: string, done: bool, runtime: ?Runtime,
+    # true when the update needs a reboot to take effect, whichever the reboot setting is
+    rebootRequired: ?bool)
 
 # Inspect a runtime's details (omit id to inspect the active runtime)
 method Inspect(id: ?string) -> (runtime: Runtime)
@@ -90,6 +95,7 @@ error RemoveActiveRuntime ()
 error StagingFailed (reason: string)
 error UpdateFailed (reason: string)
 error MetadataKeyNotFound (id: string, key: string)
+error RebootPending (runtime: string)
 ```
 
 ## Types
@@ -129,6 +135,7 @@ Full description of a runtime, including its manifest metadata, constituent exte
 | `active`           | `bool`                | `true` if this is the currently active runtime                                         |
 | `osBuildId`        | `?string`             | OS image build identifier. A change in this value triggers an OS update on activation. |
 | `initramfsBuildId` | `?string`             | Initramfs build identifier                                                             |
+| `pendingReboot`    | `?bool`               | `true` while an OS update waits for a reboot to take effect; absent otherwise          |
 
 ## Methods
 
@@ -191,7 +198,7 @@ varlink_object_unref(parameters);
 
 Stage a new runtime by downloading its manifest and artifacts from a TUF repository.
 
-**Signature:** `AddFromUrl(url: string, authToken: ?string, artifactsUrl: ?string) -> (message: string, done: bool, runtime: ?Runtime)`
+**Signature:** `AddFromUrl(url: string, authToken: ?string, artifactsUrl: ?string) -> (message: string, done: bool, runtime: ?Runtime, rebootRequired: ?bool)`
 
 **Parameters:**
 
@@ -203,11 +210,12 @@ Stage a new runtime by downloading its manifest and artifacts from a TUF reposit
 
 **Returns (streaming):**
 
-| Field     | Type       | Description                                                |
-| --------- | ---------- | ---------------------------------------------------------- |
-| `message` | `string`   | Progress message                                           |
-| `done`    | `bool`     | `true` on the final reply                                  |
-| `runtime` | `?Runtime` | The staged runtime object, present only in the final reply |
+| Field            | Type       | Description                                                                                               |
+| ---------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
+| `message`        | `string`   | Progress message                                                                                          |
+| `done`           | `bool`     | `true` on the final reply                                                                                 |
+| `runtime`        | `?Runtime` | The staged runtime object, present only in the final reply                                                |
+| `rebootRequired` | `?bool`    | `true` when the update needs a reboot to take effect, whichever the `reboot` setting is; absent otherwise |
 
 **Streaming:** Yes. Call with `VARLINK_CALL_MORE` to receive download and verification progress.
 
@@ -386,9 +394,9 @@ varlink_object_unref(parameters);
 
 ### Activate
 
-Activate a staged runtime. If the runtime's `osBuildId` differs from the currently running OS, this triggers an OS update (writing the new OS image to the inactive partition and configuring the bootloader). A reboot is required to complete the update.
+Activate a staged runtime. If the runtime's `osBuildId` differs from the currently running OS, this triggers an OS update (writing the new OS image to the inactive partition and configuring the bootloader). A reboot completes the update. Under `reboot = "auto"` the daemon reboots the device itself, and under `reboot = "manual"` the operator does. The reply sets `rebootRequired` in both cases. While an OS update waits for a reboot, `Activate` refuses another runtime with `RebootPending`. See [Reboot Behavior](/developer-reference/avocadoctl/runtime-management/activation-process#reboot-behavior).
 
-**Signature:** `Activate(id: string) -> (message: string, done: bool, runtime: ?Runtime)`
+**Signature:** `Activate(id: string) -> (message: string, done: bool, runtime: ?Runtime, rebootRequired: ?bool)`
 
 **Parameters:**
 
@@ -398,11 +406,12 @@ Activate a staged runtime. If the runtime's `osBuildId` differs from the current
 
 **Returns (streaming):**
 
-| Field     | Type       | Description                                                    |
-| --------- | ---------- | -------------------------------------------------------------- |
-| `message` | `string`   | Progress message (e.g., writing OS image, enabling extensions) |
-| `done`    | `bool`     | `true` on the final reply                                      |
-| `runtime` | `?Runtime` | The activated runtime object, present only in the final reply  |
+| Field            | Type       | Description                                                                                               |
+| ---------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
+| `message`        | `string`   | Progress message (e.g., writing OS image, enabling extensions)                                            |
+| `done`           | `bool`     | `true` on the final reply                                                                                 |
+| `runtime`        | `?Runtime` | The activated runtime object, present only in the final reply                                             |
+| `rebootRequired` | `?bool`    | `true` when the update needs a reboot to take effect, whichever the `reboot` setting is; absent otherwise |
 
 **Streaming:** Yes. Call with `VARLINK_CALL_MORE` to receive progress updates. This is especially useful during OS updates, which may take significant time.
 
@@ -625,3 +634,13 @@ Returned when a metadata key is not set on the runtime.
 | `key`     | `string` | The missing key |
 
 **Trigger:** `MetadataGet` or `MetadataDelete` with a key the runtime does not have.
+
+### RebootPending
+
+Returned when a runtime other than the pending one is added from a TUF URL or activated while an OS update waits for a reboot. The refusal is typed so a caller can tell the user to reboot first.
+
+| Parameter | Type     | Description                                                  |
+| --------- | -------- | ------------------------------------------------------------ |
+| `runtime` | `string` | The pending runtime; empty when the daemon cannot tell which |
+
+**Trigger:** Calling `AddFromUrl` or `Activate` for a runtime other than the pending one while a reboot is pending.
