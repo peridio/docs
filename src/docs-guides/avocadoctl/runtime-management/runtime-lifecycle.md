@@ -10,7 +10,16 @@ A runtime progresses through several states during its lifecycle on a device. Th
 
 - **Staged** -- A runtime manifest exists under `/var/lib/avocado/runtimes/{id}/` but is not the active runtime. All referenced extension images (and optional OS bundle image) are present in the shared image pool.
 - **Active** -- The `/var/lib/avocado/active` symlink points to this runtime. Its extensions are merged into the running system.
-- **Pending reboot** -- An OS update has been written to the inactive partition slot and a reboot is required to complete activation. A `pending-update.json` marker file is present.
+- **Pending reboot** -- An OS update has been written to the inactive partition slot and a reboot is required to complete activation. The `pending-update.json` marker file is present in phase `activated`, and the marker is the only place this state is recorded, so it survives a daemon restart and ends at the reboot.
+
+While a reboot is pending:
+
+- `avocadoctl status` prints `Reboot pending: <name> <version> (<short id>)`.
+- The runtime listing marks the entry "reboot pending", and the List and Inspect replies carry `pendingReboot: true` on it.
+- With `reboot = "manual"`, the device keeps running until the operator reboots. With `reboot = "auto"`, the device reboots on its own or after you confirm the prompt.
+- Adding or activating the pending runtime again is a no-op: it reports that a reboot is required and writes nothing.
+- Adding or activating any other runtime is refused with the `RebootPending` error, which names the pending runtime. This includes an extension-only update, because the boot pass would otherwise promote the pending runtime over it.
+- The trial and rejected phases keep their own refusals unchanged.
 
 ## Adding a Runtime
 

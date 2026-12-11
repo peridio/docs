@@ -79,7 +79,7 @@ The `runtime_id` field identifies which runtime to activate after successful ver
 
 ### 9. Reboot
 
-The system must be rebooted to boot into the new OS image on the inactive slot.
+The device must reboot to boot into the new OS image on the inactive slot. Under `reboot = "auto"` (the default) the device reboots by itself on the daemon path, and the command line asks `Reboot now? [y/N]` on a terminal. Under `reboot = "manual"` the device keeps running until the operator reboots. The `--reboot` and `--no-reboot` flags on `runtime add` and `runtime activate` override both. Until the reboot, the update is in the pending reboot state and another runtime cannot be added or activated (`RebootPending`).
 
 ### 10. Post-Boot Verification
 
