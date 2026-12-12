@@ -18,7 +18,7 @@ Along the way you'll see each step done multiple ways where multiple tools suppo
 
 - A **runtime** is the versioned artifact you deploy. You build it locally, then upload and publish it to your Connect project.
 - A **deployment** targets a published runtime at a **cohort** of devices (optionally filtered to specific devices or tags).
-- Devices verify every update against TUF signatures before installing. How the update applies depends on what changed: extension-level changes (like the heartbeat script change in this mission) merge live with no reboot, while updates that carry a new OS image apply to A/B partitions and, by default, reboot into the new slot, with automatic rollback on boot failure. With `reboot = "manual"` in `/etc/avocado/avocadoctl.conf`, the device applies the OS update, keeps running, and waits for the operator to reboot it. See the [update architecture](/avocado-os/security/update-architecture) overview and the [activation process](/developer-reference/avocadoctl/runtime-management/activation-process) for the exact rules.
+- Devices verify every update against TUF signatures before installing. How the update applies depends on what changed: extension-level changes (like the heartbeat script change in this mission) merge live with no reboot, while updates that carry a new OS image apply to A/B partitions and, by default, reboot into the new slot, with automatic rollback on boot failure. The device reads `reboot` from `/etc/avocado/avocadoctl.conf` when it applies the update, so a confext that ships the file takes effect with no daemon restart. With `reboot = "manual"`, the device applies the OS update, keeps running, and waits for the operator to reboot it. A script or client that waits for that reboot must read `rebootRequired` in the reply, because the device stays up. See the [update architecture](/avocado-os/security/update-architecture) overview and the [activation process](/developer-reference/avocadoctl/runtime-management/activation-process) for the exact rules.
 
 ## Prerequisites
 
@@ -310,7 +310,7 @@ Deployments target a cohort. The device usually has one already, because `avocad
   />
 </div>
 
-- The rollout is asynchronous: the device applies the update on its own schedule. An extension-only change like this one merges live and never reboots. An update that carries a new OS image reboots the device by default; with `reboot = "manual"` the device applies it and waits for the operator. Step 7 shows how to watch it land.
+- The rollout is asynchronous: the device applies the update on its own schedule. An extension-only change like this one merges live and never reboots. An update that carries a new OS image reboots the device by default; with `reboot = "manual"` the device applies it and waits for the operator, `avocadoctl status` prints `Reboot pending: <name> <version> (<short id>)` until the reboot, and an extension merge or a restart of the daemon in the meantime leaves the update alone. Step 7 shows how to watch it land.
 
 ### Option C: Avocado Connect
 

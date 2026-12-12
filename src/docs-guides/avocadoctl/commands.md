@@ -484,7 +484,8 @@ Activates a staged runtime, making it the current active runtime. The ID can be 
 The activation process:
 
 1. Resolves the runtime by ID prefix.
-2. If the runtime includes an OS bundle with a different `os_build_id` than the running system, an OS update is applied and a reboot is required. The reboot follows the `reboot` setting and the `--reboot` and `--no-reboot` flags.
+2. If the runtime includes an OS bundle with a different `os_build_id` than the running system, an OS update is applied and a reboot is required. The reboot follows the `reboot` setting and the `--reboot` and `--no-reboot` flags. When a reboot is required, the command prints `OS update applied. A reboot is pending; reboot to activate the new OS.`, and with `--json` the result carries `"rebootRequired": true`.
+   While another runtime waits for its reboot, activating any other runtime, the active one included, is refused with `RebootPending`. With nothing pending, activating the active runtime is a no-op. Activating the pending runtime again writes nothing and then follows the reboot gate. On `y` at the `Reboot now? [y/N]` prompt, the `avocadoctl` process itself runs `reboot`, so it needs the privilege to reboot.
 3. If no OS change is needed, the `active` symlink is atomically switched and extensions are refreshed.
 
 See [Activation Process](/developer-reference/avocadoctl/runtime-management/activation-process) for full details.
@@ -535,14 +536,14 @@ avocadoctl runtime add [OPTIONS] (--url <URL> | --manifest <PATH>)
 
 #### Options
 
-| Option              | Description                                      |
-| ------------------- | ------------------------------------------------ |
-| `--url <URL>`       | TUF repository URL                               |
-| `--manifest <PATH>` | Path to local `manifest.json` file               |
-| `--reboot`          | Reboot after an OS update, without asking        |
-| `--no-reboot`       | Do not reboot after an OS update, without asking |
+| Option              | Description                                                     |
+| ------------------- | --------------------------------------------------------------- |
+| `--url <URL>`       | TUF repository URL                                              |
+| `--manifest <PATH>` | Path to local `manifest.json` file                              |
+| `--reboot`          | Reboot after an OS update, without asking (`--url` only)        |
+| `--no-reboot`       | Do not reboot after an OS update, without asking (`--url` only) |
 
-`--reboot` and `--no-reboot` are mutually exclusive and override the `reboot` setting. Without a flag, `avocadoctl` asks `Reboot now? [y/N]` on a terminal, and the `reboot` setting decides otherwise. See [Reboot Behavior](/developer-reference/avocadoctl/runtime-management/activation-process#reboot-behavior).
+`--reboot` and `--no-reboot` apply to `--url` only; with `--manifest` they are a usage error. They are mutually exclusive and override the `reboot` setting. Without a flag, `avocadoctl` asks `Reboot now? [y/N]` when stdin and stdout are terminals and the output is not JSON, under either setting, and the `reboot` setting decides otherwise. On `y`, the `avocadoctl` process itself runs `reboot`, so it needs the privilege to reboot. For `--url`, the command prints `OS update applied. A reboot is pending; reboot to activate the new OS.` when a reboot is required. While a reboot is pending, `--manifest` of another runtime and `--url` of another runtime are refused with `RebootPending`. Adding the pending runtime again with `--manifest` only reports in text that a reboot is required, never reboots, and prints `{"status":"ok"}` with `--json`. See [Reboot Behavior](/developer-reference/avocadoctl/runtime-management/activation-process#reboot-behavior).
 
 #### Examples
 
