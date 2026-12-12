@@ -25,8 +25,21 @@ When an OS change is needed:
 3. Artifacts are written to the inactive slot's partitions with SHA-256 verification.
 4. Boot activation actions are executed to mark the new slot as bootable.
 5. A `pending-update.json` marker is written containing the runtime ID.
-6. The system must be rebooted to boot into the new OS.
+6. The new OS takes effect on a reboot. Who reboots depends on the `[avocado.update] reboot` setting (see below).
 7. On next boot, the pending update is verified and the runtime is activated.
+
+#### Reboot Behavior
+
+The `reboot` setting in `[avocado.update]` accepts `auto` (the default) or `manual`.
+
+- With `auto`, the device reboots by itself after an OS update on the daemon path. On the command line, `avocadoctl` asks `Reboot now? [y/N]` when both stdin and stdout are terminals. An empty answer means no.
+- With `manual`, the update is applied and the device keeps running until the operator reboots. The command prints `OS update applied. Reboot pending; reboot to activate the new OS.`
+
+`avocadoctl runtime add` and `avocadoctl runtime activate` accept `--reboot` and `--no-reboot`. The flags override both the prompt and the setting. Passing both is a usage error reported before anything is applied. Without a terminal, `avocadoctl` never reads stdin and the setting decides.
+
+The daemon never prompts. Its `AddFromUrl` and `Activate` replies carry `rebootRequired: true` whenever the update needs a reboot, whichever setting is in force.
+
+Until the reboot, the runtime is in the [Pending reboot](/developer-reference/avocadoctl/runtime-management/runtime-lifecycle) state.
 
 See [OS Bundle Update Process](/developer-reference/avocadoctl/os-bundles/update-process) for full details.
 

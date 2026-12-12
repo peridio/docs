@@ -20,6 +20,7 @@ socket = "unix:/run/avocado/avocadoctl.sock"
 
 [avocado.update]
 stream_os_to_partition = false
+reboot = "auto"
 
 [avocado.gc]
 runtime_retention = 3
@@ -73,9 +74,10 @@ The `[avocado]` section controls base paths and daemon communication.
 
 The `[avocado.update]` section controls OS update behavior.
 
-| Key                      | Type | Default | Description                                                                                                                                                                     |
-| ------------------------ | ---- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stream_os_to_partition` | bool | `false` | Stream OS bundle artifacts directly from HTTP to partitions without staging to disk. Reduces disk I/O and temporary storage but disables resumable downloads for the OS bundle. |
+| Key                      | Type   | Default | Description                                                                                                                                                                     |
+| ------------------------ | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stream_os_to_partition` | bool   | `false` | Stream OS bundle artifacts directly from HTTP to partitions without staging to disk. Reduces disk I/O and temporary storage but disables resumable downloads for the OS bundle. |
+| `reboot`                 | string | `auto`  | Reboot policy after an OS update. `auto` reboots the device by itself, and `manual` applies the OS update and leaves the reboot to the operator.                                |
 
 ## Garbage Collection Settings
 
