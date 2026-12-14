@@ -502,6 +502,37 @@ runtimes:
 
 When `kernel:` is omitted on a runtime, the CLI falls back to the top-level `default` kernel entry, or — when no top-level kernel is configured — to the `avocado-runtime` meta-package's legacy bootfiles behavior.
 
+## Update health
+
+The runtime `health` block declares what the device must show after an update before the update is committed. Without it, an update commits at the first extension merge once the booted build ID matches. With it, `avocadoctl` holds the update on trial, checks the declared conditions, and rolls back when they do not hold by the deadline. It applies to an OS update and to a runtime update that needs no OS change. The image has to ship and enable `avocado-update-health.service`; without it the update commits as before.
+
+```yaml
+runtimes:
+  dev:
+    extensions: [my-app]
+    health:
+      units: [my-app.service]
+      commands:
+        - [curl, --fail, 'http://127.0.0.1:8080/healthz']
+      network: default-route
+      settle_seconds: 10
+      deadline_seconds: 120
+```
+
+### `health` fields
+
+| Field              | Default | Description                                                                                                                                              |
+| ------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `units`            | none    | Systemd units that must report `active`. At most 16. A `Type=oneshot` unit reads `active` only with `RemainAfterExit=yes`.                               |
+| `commands`         | none    | Commands as argument lists, the first item the program. Each must exit 0. At most 16, none empty.                                                        |
+| `network`          | `none`  | `none` or `default-route`. `default-route` also requires a default route.                                                                                |
+| `settle_seconds`   | `10`    | Seconds to wait after boot before the first check.                                                                                                       |
+| `deadline_seconds` | `300`   | Seconds after boot by which every condition must hold, between 30 and 3600. Must be at least 30 more than `settle_seconds`, which counts inside the deadline. |
+
+Declare at least one of `units`, `commands` or `network: default-route`; a block with no condition is refused. Unit names use letters, digits and `: - _ . @ \`, are at most 255 characters, and a template unit needs an instance (`getty@tty1.service`, not `getty@.service`). `avocado build` refuses a block outside these limits and an unknown key, and names the runtime and the key.
+
+When the stone manifest for the board also declares update health, the runtime build merges the two: units and commands are combined (the stone entries first, no duplicates, at most 16 of each in total), `network` is `default-route` if either asks, and `settle_seconds` and `deadline_seconds` take the larger value.
+
 ## Var partition configuration
 
 The runtime `var` section configures the btrfs-formatted `/var` partition: a default compression algorithm and a map of subvolumes keyed by path (relative to the var root). Subvolumes can also be declared at the extension level, in which case they travel with the extension; runtime-level entries deep-merge on top and win on conflict.

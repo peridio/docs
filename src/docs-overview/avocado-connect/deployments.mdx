@@ -87,3 +87,49 @@ curl -X POST "https://connect.peridio.com/api/orgs/$ORG_ID/projects/$PROJECT_ID/
 ```
 
 A new deployment starts as a `draft`. The response includes its `id`, `status`, `rollout_percentage`, and targeting fields. See the [Deployments API](https://connect.peridio.com/api/docs) for the full object and the update, cancel, and per-device endpoints, and the [First OTA mission](/learn/missions/first-ota) for an end-to-end walkthrough.
+
+## What a device reports
+
+After a device installs a runtime, it reports how the update ended, and the deployment's **Rollout** tab shows it for each device, with the reason when the device gave one:
+
+- **Verified**: the device booted the runtime and it passed its health check.
+- **Verifying**: the device is running the runtime on trial and has not yet reported a result. Connect does not mark the device as applied until the trial passes.
+- **Rolled back**: the update booted but failed its health check, so the device returned to the previous runtime.
+- **Rejected**: the device refused the runtime and will not try it again.
+- **Failed**: the update did not complete, for example the commit failed, the update was interrupted, or no rollback was possible.
+
+The deployment API returns the same information for each device as `disposition`, `outcome`, `outcome_reason`, and `outcome_recorded_at`, and the rollout summary counts verified, verifying, and failed devices separately from pending and applied ones.
+
+A device that rolled back, was rejected, or failed is not sent the runtime again by that deployment, whether it reconnects or the periodic re-send runs. A rejected runtime is retried only by deploying a new runtime id, or by running `avocadoctl runtime unreject` on the device.
+
+A deployment with a failed device is never completed automatically, even when every other device has applied. Complete or cancel it yourself once you have decided what to do.
+
+## Halt a deployment on failures
+
+Set a failure threshold to stop a bad rollout before it spreads. When the number of devices that rolled back, were rejected, or failed reaches the threshold, Connect pauses the deployment, records a reason such as `2 failures reached the threshold of 2`, and sends a `deployment.halted` webhook event. A paused deployment does not send the runtime to any device.
+
+Set the threshold when you create the deployment:
+
+- **Console**: enter a whole number of at least 1 in **Pause after failures** on the New Deployment form. Leave it empty for no threshold.
+- **CLI**: pass `--max-failures <N>` to `avocado connect deploy`, or `--deploy-max-failures <N>` to `avocado connect upload` when the upload also creates a deployment. Both refuse a value below 1 before contacting the server.
+- **API**: send `max_failures` (an integer of at least 1) in the deployment object. The deployment response returns `max_failures` and `halt_reason`.
+
+```bash
+avocado connect deploy --runtime <RUNTIME_ID> --cohort <COHORT_ID> --max-failures 2 --activate
+```
+
+A halted deployment shows its status as paused, and the console shows the reason on the deployment's **Overview** tab. To resume it, set its status back to `active` through the API:
+
+```bash
+curl -X PATCH "https://connect.peridio.com/api/orgs/$ORG_ID/projects/$PROJECT_ID/deployments/$DEPLOYMENT_ID" \
+  -H "Authorization: Bearer $AVOCADO_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"deployment": {"status": "active"}}'
+```
+
+Resuming clears the halt reason and sends the runtime again to devices that have no failure. Devices that already failed are not sent it again, and the deployment pauses again only when a new failure is recorded. You can also cancel a paused deployment from the console.
+
+### Limits
+
+- Activation reaches every device in the cohort at once, so a halt cannot recall a device that was already sent the runtime. The threshold stops further sends, not updates already under way.
+- A device running an older avocado-conn or avocadoctl does not report outcomes. For that device Connect keeps the earlier behavior, including re-sending the runtime until the device reports it is running it.
