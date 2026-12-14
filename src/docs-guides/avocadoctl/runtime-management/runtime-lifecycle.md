@@ -24,6 +24,53 @@ While a reboot is pending:
 - `avocadoctl status` prints the pending line even when no runtime is active.
 - The trial and rejected phases keep their own refusals unchanged.
 
+## Runtime Health Trial
+
+A runtime that needs no OS change and whose manifest declares a `health` section is applied under a trial. This covers an add from a TUF URL, an add from a manifest and an activation of a staged runtime. A runtime without a `health` section is activated immediately, with no trial and no outcome record.
+
+1. Before it switches the active runtime, avocadoctl writes a `pending-update.json` marker of kind `runtime` in phase `trial`. The marker names the new runtime and the previously active one.
+2. It activates the runtime, which merges its extensions without a reboot.
+3. It asks systemd to start the health gate unit and does not wait for the result. The gate (`avocadoctl update health-check`) evaluates the declared conditions with the same settle delay, deadline, units, commands and network checks it uses for an OS update.
+
+When the conditions pass, the marker is removed and the outcome `verified` is recorded with kind `runtime`. When the image has no enabled gate unit, or its state cannot be read, the runtime is activated without a trial and the outcome is `verified` with the note `gate unavailable`.
+
+When a condition fails, the previous runtime is re-activated and its extensions are refreshed. No reboot happens, because no OS change is involved. The outcome `rolled_back` records the failing condition as the reason, the failed runtime is added to the rejected record, and the marker is removed. Two cases end differently:
+
+- The previous runtime's directory is gone: the failed runtime stays active and the outcome is `failed_no_rollback`.
+- Re-activating the previous runtime fails: the outcome is `rollback_failed`, with the reason `<failing condition>; rollback failed: <error>`.
+
+Both also reject the failed runtime. A reboot during the trial does not decide it: the boot pass leaves the marker alone and the gate decides the trial after the boot, with its deadline counted from its own start.
+
+While a runtime is in its trial:
+
+- Every OS apply and every add or activation of another runtime is refused with an error that says a runtime is in its health trial and names it. Nothing is written.
+- Adding or activating the trial runtime itself succeeds and writes nothing.
+- Garbage collection keeps the trial runtime and the previous runtime, whatever the retention setting.
+
+While an OS update is in its trial, a runtime update that needs no OS change and declares `health` is refused with the existing trial error. A runtime update without `health` proceeds as before.
+
+## Rejected Runtimes
+
+avocadoctl keeps a record of rejected runtimes in `/var/lib/avocado/rejected-runtimes.json`. Each entry holds the runtime id, the reason, the `update_id` when there is one, and the time. The record survives reboots, keeps the 32 most recent entries, and is written atomically. A record that cannot be read is treated as empty and a warning names the file, so a damaged record never blocks updates.
+
+A runtime is rejected when its update is recorded as `rolled_back`, `rollback_failed` or `failed_no_rollback`, for an OS update or a runtime trial. The rejection is written before the reboot or the return. A `verified`, `commit_failed` or `interrupted` outcome does not reject the runtime. An operator can also reject a runtime:
+
+```bash
+avocadoctl runtime reject <id> [--reason <text>]
+```
+
+The id is a full runtime id or a prefix that matches exactly one runtime on disk. The command records the outcome `rejected` with the reason (default `rejected by operator`, at most 1024 characters). It does not change the active runtime and prints a warning when the rejected runtime is the active one.
+
+A rejected runtime is refused with the `RuntimeRejected` error, which names the runtime and its reason, when it is added from a TUF URL, added from a manifest or activated. An add is refused once the runtime manifest is verified and before any image or OS bundle is downloaded, and nothing is written. Other runtimes are applied as usual. `avocadoctl runtime list` marks each rejected runtime, and `avocadoctl update status --output json` includes the rejected entries.
+
+To allow a runtime again, clear it:
+
+```bash
+avocadoctl runtime unreject <id>
+```
+
+The command only removes the entry. It does not apply or activate anything, and it exits 0 with a message when the runtime was not rejected. Adding and removing a rejection run under the same update lock as an apply, so a rejection is never half-written and an apply cannot pass the check while one is being recorded.
+
 ## Adding a Runtime
 
 Runtimes can be added to the device through two methods.

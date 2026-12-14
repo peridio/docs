@@ -100,6 +100,7 @@ error StagingFailed (reason: string)
 error UpdateFailed (reason: string)
 error MetadataKeyNotFound (id: string, key: string)
 error RebootPending (runtime: string)
+error RuntimeRejected (runtime: string, reason: string)
 ```
 
 ## Types
@@ -200,7 +201,7 @@ varlink_object_unref(parameters);
 
 ### AddFromUrl
 
-Stage a new runtime by downloading its manifest and artifacts from a TUF repository. The daemon reads the `reboot` setting from the configuration file when it decides about the reboot, and an invalid value is decided as `manual` with the error logged once in the daemon journal, so the call still succeeds. `rebootRequired` reflects what that call did. While an OS update waits for a reboot, adding another runtime is refused with `RebootPending`; adding the pending runtime again writes nothing and then follows the reboot setting.
+Stage a new runtime by downloading its manifest and artifacts from a TUF repository. The daemon reads the `reboot` setting from the configuration file when it decides about the reboot, and an invalid value is decided as `manual` with the error logged once in the daemon journal, so the call still succeeds. `rebootRequired` reflects what that call did. While an OS update waits for a reboot, adding another runtime is refused with `RebootPending`; adding the pending runtime again writes nothing and then follows the reboot setting. A runtime in the rejected record is refused with `RuntimeRejected` once its manifest is verified and before any image is downloaded.
 
 **Signature:** `AddFromUrl(url: string, authToken: ?string, artifactsUrl: ?string, reboot: ?bool) -> (message: string, done: bool, runtime: ?Runtime, rebootRequired: ?bool)`
 
@@ -399,7 +400,7 @@ varlink_object_unref(parameters);
 
 ### Activate
 
-Activate a staged runtime. If the runtime's `osBuildId` differs from the currently running OS, this triggers an OS update (writing the new OS image to the inactive partition and configuring the bootloader). A reboot completes the update. Under `reboot = "auto"` the daemon reboots the device itself, and under `reboot = "manual"` the operator does. The reply sets `rebootRequired` in both cases. `rebootRequired` reflects what that call did. While an OS update waits for a reboot, `Activate` refuses any other runtime with `RebootPending`, the active runtime included; with nothing pending, activating the active runtime is a no-op. Activating the pending runtime again writes nothing and then follows the reboot setting. See [Reboot Behavior](/developer-reference/avocadoctl/runtime-management/activation-process#reboot-behavior).
+Activate a staged runtime. If the runtime's `osBuildId` differs from the currently running OS, this triggers an OS update (writing the new OS image to the inactive partition and configuring the bootloader). A reboot completes the update. Under `reboot = "auto"` the daemon reboots the device itself, and under `reboot = "manual"` the operator does. The reply sets `rebootRequired` in both cases. `rebootRequired` reflects what that call did. While an OS update waits for a reboot, `Activate` refuses any other runtime with `RebootPending`, the active runtime included; with nothing pending, activating the active runtime is a no-op. Activating the pending runtime again writes nothing and then follows the reboot setting. A rejected runtime is refused with `RuntimeRejected`. See [Reboot Behavior](/developer-reference/avocadoctl/runtime-management/activation-process#reboot-behavior).
 
 **Signature:** `Activate(id: string, reboot: ?bool) -> (message: string, done: bool, runtime: ?Runtime, rebootRequired: ?bool)`
 
@@ -650,3 +651,14 @@ Returned while an OS update waits for a reboot when a runtime other than the pen
 | `runtime` | `string` | The pending runtime; empty when the daemon cannot tell which |
 
 **Trigger:** Calling `AddFromUrl`, `AddFromManifest` or `Activate` for a runtime other than the pending one, or `Remove` for the pending runtime or the one it replaces, while a reboot is pending. The check runs under the update lock, so it cannot race a concurrent apply.
+
+### RuntimeRejected
+
+Returned when a runtime is in the device's rejected record. A runtime lands there when its update was rolled back or failed to roll back, or when an operator ran `avocadoctl runtime reject`. The refusal is typed so a caller such as a fleet service can tell it from a generic update failure by the error name alone and stop re-sending the runtime.
+
+| Parameter | Type     | Description                                                                     |
+| --------- | -------- | ------------------------------------------------------------------------------- |
+| `runtime` | `string` | The rejected runtime ID                                                         |
+| `reason`  | `string` | Why it was rejected, for example the health condition that failed or the operator's text |
+
+**Trigger:** Calling `AddFromUrl`, `AddFromManifest` or `Activate` for a runtime that is rejected. `AddFromUrl` refuses as soon as the runtime manifest has been verified, before any image or OS bundle is downloaded. Nothing is written, and the active runtime is unchanged. Activating the runtime that is already active is still a no-op. Run `avocadoctl runtime unreject <id>` to clear the rejection. The check runs under the update lock, so it cannot race a concurrent apply.
