@@ -655,3 +655,123 @@ avocadoctl runtime remove a1b2c3d4e5f6
 # Remove by ID prefix
 avocadoctl runtime remove a1b2
 ```
+
+---
+
+### `avocadoctl runtime reject`
+
+Adds a runtime to the rejected record, so a later add or activation of it is refused with `RuntimeRejected`. Use it from a script that reverted away from a runtime that failed its own checks, so Connect re-sending the same runtime is not applied again. The ID can be a full runtime ID or a prefix that matches exactly one runtime on disk; an ambiguous prefix fails naming the matching runtimes and rejects nothing.
+
+Rejecting does not change which runtime is active. When the rejected runtime is the active one, the command prints a warning that it is still active, and it stays active. The command also records the outcome `rejected` for that runtime, with kind `runtime` and the reason. It runs under the same update lock as an apply: while another update holds the lock, it fails with `another update is in progress; nothing was changed`.
+
+```
+avocadoctl runtime reject [OPTIONS] <ID>
+```
+
+#### Arguments
+
+| Argument | Description                      |
+| -------- | -------------------------------- |
+| `ID`     | Runtime ID or unambiguous prefix |
+
+#### Options
+
+| Option            | Description                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `--reason <TEXT>` | Why the runtime is rejected. Default `rejected by operator`; cut to 1024 characters. |
+
+The rejected record keeps the 32 most recent entries and survives a reboot. A rolled back or failed update adds its runtime to the same record.
+
+#### Examples
+
+```bash
+# Reject a runtime, with a reason
+avocadoctl runtime reject a1b2 --reason "camera check failed"
+
+# Reject with the default reason
+avocadoctl runtime reject a1b2c3d4e5f6
+```
+
+---
+
+### `avocadoctl runtime unreject`
+
+Removes a runtime from the rejected record, so it can be added or activated again. Clear a rejection and let Connect re-send the runtime to retry it. The ID can be a full runtime ID or a prefix that matches exactly one rejected runtime. The command changes nothing else: it does not add, activate or record an outcome. When the runtime is not rejected, it exits 0 and prints that it was not rejected. It runs under the update lock, like `runtime reject`.
+
+```
+avocadoctl runtime unreject <ID>
+```
+
+#### Arguments
+
+| Argument | Description                               |
+| -------- | ----------------------------------------- |
+| `ID`     | Rejected runtime ID or unambiguous prefix |
+
+#### Examples
+
+```bash
+# Clear the rejection, then let the runtime be sent again
+avocadoctl runtime unreject a1b2
+```
+
+---
+
+## `avocadoctl update` {#update-commands}
+
+### `avocadoctl update status`
+
+Shows the outcome of the last update, whether an OS update or a runtime update. With `--output json` it prints one JSON object.
+
+```
+avocadoctl update status [--output json]
+```
+
+The JSON object is the recorded outcome. `outcome` is one of `verified`, `commit_failed`, `rolled_back`, `rollback_failed`, `interrupted`, `failed_no_rollback` or `rejected`. With it come `reason`, `note`, `os_build_id`, `previous_slot`, `new_slot`, `recorded_at_unix` and `boot_id`, and, when the update has them, `update_id`, `runtime_id`, `previous_runtime_id` and `kind` (`os` or `runtime`). When no outcome has been recorded, the object is `{"outcome":null}`. A record that cannot be read fails the command with a message naming the file.
+
+Two keys are added when they apply:
+
+- `trial`: present while an update is in its health trial. It holds `runtime_id` and `update_id` (each only when known) and `kind`. It shows beside the previous outcome, which stays until the trial ends.
+- `rejected`: present when at least one runtime is rejected. It is an array, oldest first, of entries with `runtime_id`, `reason`, `rejected_at_unix` and, when there is one, `update_id`.
+
+```json
+{
+  "outcome": "rolled_back",
+  "reason": "health check failed",
+  "runtime_id": "a1b2c3d4e5f6",
+  "kind": "runtime",
+  "recorded_at_unix": 1767225600,
+  "trial": { "runtime_id": "f6e5d4c3b2a1", "kind": "os" },
+  "rejected": [
+    {
+      "runtime_id": "a1b2c3d4e5f6",
+      "reason": "health check failed",
+      "rejected_at_unix": 1767225600
+    }
+  ]
+}
+```
+
+In text mode the command prints `Outcome:` with the recorded fields, then a `Trial:` line during a trial and one `Rejected: <runtime id> - <reason>` line per rejected runtime. With no record it prints `no update outcome recorded`.
+
+---
+
+### `avocadoctl update health-check`
+
+Evaluates the health gate of an update that is in its trial, then commits it or rolls it back. With nothing in a trial it does nothing and exits 0.
+
+```
+avocadoctl update health-check
+```
+
+Only one health check runs at a time; a second one exits 1 with `another health check is running`. The command prints one line naming the decision:
+
+| Decision              | Line starts with      | Exit code |
+| --------------------- | --------------------- | --------- |
+| Committed             | `verified:`           | 0         |
+| OS update rolled back | `rolled_back:`        | 0         |
+| Runtime rolled back   | `rolled_back:`        | 0         |
+| Failed, no rollback   | `failed_no_rollback:` | 1         |
+| Rollback failed       | `rollback_failed:`    | 1         |
+
+The line for an OS rollback ends with `rebooting`; a runtime rollback needs no reboot and ends with `the previous runtime is active again`. A rolled back or failed update adds its runtime to the rejected record. A failed reboot or a marker that cannot be cleared also exits 1. An unreadable marker is reported on stderr and exits 0.
