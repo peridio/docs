@@ -1,7 +1,7 @@
 ---
 title: SBOM
 sidebar_position: 6
-description: 'What avocado sbom covers, how an extension reports components that are not RPM packages with an SBOM fragment, and example producer scripts for ROS, Cargo and pip.'
+description: 'What avocado sbom covers, how an extension reports non-RPM components with an SBOM fragment, and example producer scripts for ROS, Cargo and pip.'
 ---
 
 # SBOM
