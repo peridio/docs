@@ -1,5 +1,7 @@
 // Static imports of all changelog entries, ordered newest-first to match sidebars-changelog.js
 
+// -- December 2026 --
+import V1_3_0 from '../../../docs-changelog/december-2026/1.3.0.md'
 // -- November 2026 --
 import V1_2_0 from '../../../docs-changelog/november-2026/1.2.0.md'
 import DESKTOP_1_1_0 from '../../../docs-changelog/november-2026/desktop-1.1.0.md'
@@ -98,6 +100,13 @@ export const PRODUCTS = [
  * Entries without an explicit `product` are CLI releases.
  */
 const rawEntries = [
+  {
+    version: '1.3.0',
+    monthSlug: 'december-2026',
+    monthLabel: 'December 2026',
+    permalink: '/changelog/december-2026/1.3.0',
+    Component: V1_3_0,
+  },
   {
     version: '1.2.0',
     monthSlug: 'november-2026',
