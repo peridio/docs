@@ -23,6 +23,8 @@ A private feed has three parts you will meet:
 
 The target half is optional: dnf skips it when the organization publishes only extensions. The `-ext` half is required.
 
+If the channel publishes only the `-ext` half, every dnf run prints a 403 for the target half and `Ignoring repositories: <name>`. Both lines are expected and the command still succeeds: nothing is published at `target/<machine>`, and the feed CDN answers 403 for an object that does not exist. The CLI marks that half `skip_if_unavailable=1`, so dnf drops it and goes on. Treat a 403 for the `-ext` half as a real failure.
+
 ## Publishing an extension
 
 A published version is permanent. There is no unpublish: the API has no route to evict, roll back or delete a version, publishing the same version again answers 409, and the package content and the channel persist. Check the extension name, version, release and channel before you publish, and bump the version to ship a change.
