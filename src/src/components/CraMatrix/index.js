@@ -297,7 +297,7 @@ const partII = [
           'identify and document vulnerabilities and components… including by drawing up a software bill of materials in a commonly used and machine-readable format covering at the very least the top-level dependencies',
         status: 'you',
         provides:
-          'SPDX generation is on by default in the distribution build. `avocado sbom` makes an SPDX 3.0.1 document for exactly the packages that your project installed.',
+          'SPDX generation is on by default in the distribution build. `avocado sbom` makes an SPDX 3.0.1 document that lists the RPM packages of the root filesystem, runtimes and extensions, plus any components an extension declares in an SBOM fragment.',
         youAdd: 'The SBOM for your application, merged with ours into one product SBOM.',
       },
       {
