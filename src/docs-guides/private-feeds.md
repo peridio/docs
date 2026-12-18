@@ -7,7 +7,7 @@ copy_markdown: true
 
 # Private Feeds
 
-A private feed is a package channel that belongs to one organization. You publish an extension into it with the Avocado CLI, and only projects that authenticate as that organization read it. The public feeds described in [Package Feeds](/developer-reference/package-feeds) are unchanged.
+A private feed is a package channel that belongs to one organization. You publish an extension into it with the Avocado CLI, and only projects that authenticate as that organization read it. The public feeds described in [Package Feeds](/developer-reference/package-feeds) are unchanged. To have Peridio build a whole distro feed from your layer repository, see [Onboard a Private Feed](/developer-reference/private-feed-onboarding).
 
 This page needs avocado-cli 1.3.0-rc.1 or later. Older CLIs have no `--private-channel` flag, do not read `distro.org`, do not pin an `org:` feed, and do not read the feed's `-ext` repository.
 
