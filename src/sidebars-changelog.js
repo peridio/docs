@@ -5,6 +5,13 @@ const sidebars = {
   changelog: [
     {
       type: 'category',
+      label: 'December 2026',
+      collapsible: false,
+      collapsed: false,
+      items: ['december-2026/1.3.0'],
+    },
+    {
+      type: 'category',
       label: 'November 2026',
       collapsible: false,
       collapsed: false,
