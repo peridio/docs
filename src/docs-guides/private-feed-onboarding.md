@@ -32,7 +32,7 @@ Private feeds are off for an organization until Peridio turns them on. Until the
 
 Peridio reads your layer repository through the Avocado Connect Source GitHub App. The App is read-only: it asks for repository contents and metadata, and it has no webhook.
 
-1. Install the App on your GitHub account or organization.
+1. Ask Peridio for the App's installation link, then install the App on your GitHub account or organization.
 2. Choose **Only select repositories**, and select the layer repository and every other private repository its build fetches.
 3. Send Peridio the installation ID that GitHub shows on the installation's settings page.
 
