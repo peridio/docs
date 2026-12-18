@@ -27,6 +27,7 @@ const sidebars = {
         'remote-tunnel',
         'package-feeds',
         'private-feeds',
+        'private-feed-onboarding',
         'feed-search',
         'linux-auto-mounting',
       ],
