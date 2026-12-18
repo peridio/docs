@@ -35,16 +35,16 @@ An extension reports extra components by writing JSON files into `usr/share/avoc
 }
 ```
 
-| Member | Where | Required | Meaning |
-|--------|-------|----------|---------|
-| `format` | fragment | yes | The number `1`. |
-| `components` | fragment | yes | An array of components. It may be empty. |
-| `name` | component | yes | Non-empty string. |
-| `version` | component | yes | Non-empty string. |
-| `purl` | component | yes | A package URL of the form `pkg:<type>/...`. |
-| `license` | component | no | A string. |
-| `supplier` | component | no | A string. |
-| `homepage` | component | no | A string. |
+| Member       | Where     | Required | Meaning                                     |
+| ------------ | --------- | -------- | ------------------------------------------- |
+| `format`     | fragment  | yes      | The number `1`.                             |
+| `components` | fragment  | yes      | An array of components. It may be empty.    |
+| `name`       | component | yes      | Non-empty string.                           |
+| `version`    | component | yes      | Non-empty string.                           |
+| `purl`       | component | yes      | A package URL of the form `pkg:<type>/...`. |
+| `license`    | component | no       | A string.                                   |
+| `supplier`   | component | no       | A string.                                   |
+| `homepage`   | component | no       | A string.                                   |
 
 Rules:
 
@@ -62,7 +62,7 @@ Rules:
 An extension that has compile or install content but reports no RPM package and no fragment component also gets a warning that it builds content but reports no components. If the extension really has nothing to report, ship a fragment with an empty `components` array. The warning is then not emitted:
 
 ```json
-{"format": 1, "components": []}
+{ "format": 1, "components": [] }
 ```
 
 ### In Connect
