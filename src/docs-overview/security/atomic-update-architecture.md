@@ -59,7 +59,7 @@ On Jetson AGX Orin an OS update does not write the QSPI bootloader, because it i
 1. **Download** - The update payload is fetched while the active system continues running. Metadata and per-file hashes are checked as described in [What is verified](#what-is-verified).
 2. **Write** - The OS artifacts are written to the inactive slot. The active slot is not modified.
 3. **Activate** - The board's `activate` actions point the bootloader at the new slot for the next boot. The actions are specific to the board: `nvbootctrl set-active-boot-slot` on Jetson, U-Boot environment variables on U-Boot boards, EFI boot entries on UEFI boards.
-4. **Reboot** - The device boots into the new slot.
+4. **Reboot** - The device boots into the new slot. Under the default `reboot = "auto"` the device does this by itself. Under `reboot = "manual"` it waits for the operator.
 5. **Post-boot check** - On boot, `avocadoctl` compares the running system's `AVOCADO_OS_BUILD_ID` with the value the update recorded. When it runs in the initramfs and the bundle carries an initramfs build ID, it also compares the `AVOCADO_OS_BUILD_ID` field of `/etc/initrd-release` (or `/usr/lib/initrd-release`) with that ID, and a missing file counts as a mismatch. Both checks passing runs the board's `commit` actions, if the manifest defines any, and activates the pending runtime. A failed check runs the board's `rollback` actions.
 
 dm-verity is separate from this flow. When the rootfs opts in with `rootfs.image.verity`, each block is verified as it is read after boot (see [Filesystem verity](/developer-reference/security/verity)).

@@ -4,7 +4,7 @@ sidebar_position: 2
 description: 'Configuration reference for avocadoctl including config file format, extension mutability modes, and environment variable overrides.'
 ---
 
-avocadoctl is configured via a TOML file at `/etc/avocado/avocadoctl.conf`. All settings have sensible defaults and the config file is optional.
+avocadoctl is configured via a TOML file at `/etc/avocado/avocadoctl.conf`. All settings have sensible defaults and the config file is optional. A file may hold only some tables: a file with only `[avocado.update]` loads, and every other setting keeps its default. This holds from the avocadoctl release after 0.15.0. An older avocadoctl refuses a file that has no `[avocado.ext]` table and exits at startup, so a confext for an image whose OS carries an older avocadoctl must also carry `[avocado.ext]`.
 
 ## Configuration File
 
@@ -20,6 +20,7 @@ socket = "unix:/run/avocado/avocadoctl.sock"
 
 [avocado.update]
 stream_os_to_partition = false
+reboot = "auto"
 
 [avocado.gc]
 runtime_retention = 3
@@ -73,9 +74,12 @@ The `[avocado]` section controls base paths and daemon communication.
 
 The `[avocado.update]` section controls OS update behavior.
 
-| Key                      | Type | Default | Description                                                                                                                                                                     |
-| ------------------------ | ---- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stream_os_to_partition` | bool | `false` | Stream OS bundle artifacts directly from HTTP to partitions without staging to disk. Reduces disk I/O and temporary storage but disables resumable downloads for the OS bundle. |
+| Key                      | Type   | Default | Description                                                                                                                                                                       |
+| ------------------------ | ------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stream_os_to_partition` | bool   | `false` | Stream OS bundle artifacts directly from HTTP to partitions without staging to disk. Reduces disk I/O and temporary storage but disables resumable downloads for the OS bundle.   |
+| `reboot`                 | string | `auto`  | Reboot policy after an OS update. `auto` reboots the device by itself when there is no terminal to ask, and `manual` applies the OS update and leaves the reboot to the operator. |
+
+avocadoctl reads `reboot` from the configuration file when an OS update or an activation decides about the reboot, not when the daemon starts. A confext that adds the file, changes the value or removes the key takes effect with no daemon restart, and a missing file or key means `auto`. A value other than `auto` or `manual` does not stop the configuration from loading. The update proceeds and is decided as `manual`, with an error that names `reboot` and the allowed values logged once in the daemon journal, and the health check, the daemon and the boot pass still run. On a terminal with no `--reboot` or `--no-reboot` flag, `runtime add --url` and `runtime activate` ask `Reboot now? [y/N]` under either value. See [Reboot Behavior](/developer-reference/avocadoctl/runtime-management/activation-process#reboot-behavior).
 
 ## Garbage Collection Settings
 

@@ -10,7 +10,19 @@ A runtime progresses through several states during its lifecycle on a device. Th
 
 - **Staged** -- A runtime manifest exists under `/var/lib/avocado/runtimes/{id}/` but is not the active runtime. All referenced extension images (and optional OS bundle image) are present in the shared image pool.
 - **Active** -- The `/var/lib/avocado/active` symlink points to this runtime. Its extensions are merged into the running system.
-- **Pending reboot** -- An OS update has been written to the inactive partition slot and a reboot is required to complete activation. A `pending-update.json` marker file is present.
+- **Pending reboot** -- An OS update has been written to the inactive partition slot and a reboot is required to complete activation. The `pending-update.json` marker file is present in phase `activated`, and the marker is the only place this state is recorded, so it survives a daemon restart and ends at the reboot.
+
+While a reboot is pending:
+
+- `avocadoctl status` prints `Reboot pending: <name> <version> (<short id>)`.
+- The runtime listing marks the entry "reboot pending", and the List and Inspect replies carry `pendingReboot: true` on it.
+- With `reboot = "manual"`, the device keeps running until the operator reboots. With `reboot = "auto"`, the device reboots on its own when there is no terminal to ask. On a terminal with no `--reboot` or `--no-reboot` flag, the command asks `Reboot now? [y/N]` under either setting.
+- Adding the pending runtime again from a URL, or activating it again, writes nothing and then follows the reboot setting: under `manual` or with `--no-reboot` it reports that a reboot is required, and under `auto` or with `--reboot` it reboots now. Adding it again from a manifest only reports in text that a reboot is required and never reboots.
+- Adding a runtime from a TUF URL or a manifest, or activating any other runtime, the active runtime included, is refused with the `RebootPending` error, which names the pending runtime. With nothing pending, activating the active runtime is a no-op. The refusal includes an extension-only update, because the boot pass would otherwise promote the pending runtime over it.
+- Removing the pending runtime, or the runtime it replaces (the one a rollback restores), is refused with `RebootPending`.
+- An extension merge (`avocadoctl refresh`) or a restart of the daemon before the reboot does not touch the pending update. The marker records `applied_boot_id`, the boot that wrote it, and the merge-time boot pass skips an `activated` marker whose `applied_boot_id` is the running boot. The first boot after the update has a different id, so the pass decides it as usual. A marker without the field is decided as before.
+- `avocadoctl status` prints the pending line even when no runtime is active.
+- The trial and rejected phases keep their own refusals unchanged.
 
 ## Adding a Runtime
 

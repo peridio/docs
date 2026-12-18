@@ -179,11 +179,11 @@ For the full list of device checks, see [Atomic Update Architecture](/avocado-os
 
 A deploy, an OS update and a provision write different parts of the device:
 
-| Change delivered by                                  | Extension images and runtime manifest | Root filesystem and kernel                          | Runtime `var_files` | Other `/var` data |
-| ---------------------------------------------------- | ------------------------------------- | --------------------------------------------------- | ------------------- | ----------------- |
-| `avocado deploy`                                     | Added                                 | Only when the runtime includes a changed OS bundle  | Not changed         | Not touched       |
-| OS update (an OS bundle)                             | Delivered with the runtime            | Written to the inactive slot, active after a reboot | Not changed         | Not touched       |
-| `avocado provision` with a profile that writes media | Written                               | Written                                             | Written             | Erased            |
+| Change delivered by                                  | Extension images and runtime manifest | Root filesystem and kernel                                                          | Runtime `var_files` | Other `/var` data |
+| ---------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------- | ------------------- | ----------------- |
+| `avocado deploy`                                     | Added                                 | Only when the runtime includes a changed OS bundle                                  | Not changed         | Not touched       |
+| OS update (an OS bundle)                             | Delivered with the runtime            | Written to the inactive slot, active after a reboot (you trigger it under `manual`) | Not changed         | Not touched       |
+| `avocado provision` with a profile that writes media | Written                               | Written                                                                             | Written             | Erased            |
 
 Runtime `var_files` get to a device only through `avocado provision`. See [Seeding the var partition](/developer-reference/seeding-var).
 
