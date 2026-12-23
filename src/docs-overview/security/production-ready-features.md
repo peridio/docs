@@ -44,7 +44,7 @@ Every Avocado build is reproducible at the package level. The same `avocado.yaml
 
 ### SBOM generation
 
-Avocado tracks every package, dependency, and version that goes into a build. Software Bill of Materials (SBOM) generation lists the RPM packages of the root filesystem, runtimes and extensions, plus any components an extension declares in an SBOM fragment - critical for vulnerability management and regulatory compliance.
+Software Bill of Materials (SBOM) generation lists the RPM packages of the root filesystem, runtimes and extensions, plus any components an extension declares in an SBOM fragment - critical for vulnerability management and regulatory compliance.
 
 ### CVE patching cadence
 
