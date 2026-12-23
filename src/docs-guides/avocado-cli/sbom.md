@@ -54,10 +54,11 @@ Rules:
 - A fragment file larger than 512 KiB is ignored.
 - At most 16 fragment files are read per extension, in file name order. The first file that was not read is named in a warning.
 - A file name may contain only letters, digits, dot, dash and underscore. A file with another character in its name is not read, and its warning names its position (`entry-3`) instead of the name.
+- At most 1,000 components are read per extension. A file whose components would take the extension past that is ignored whole, and the files after it are still read. A package URL that an earlier file already reported does not count again.
 
 ### Warnings
 
-`avocado sbom` still completes when a fragment is wrong. It skips the whole file and prints a warning that names the extension and the file. A file is skipped when it is not valid JSON, has a `format` other than `1`, has a component with a missing or invalid member, or has an `rpm` package URL. One bad component skips all the components of that file. Files over the size limit, files past the 16 file limit and symbolic links are also reported as warnings. None of these changes the exit status or the rest of the document.
+`avocado sbom` still completes when a fragment is wrong. It skips the whole file and prints a warning that names the extension and the file. A file is skipped when it is not valid JSON, has a `format` other than `1`, has a component with a missing or invalid member, has an `rpm` package URL, or would take the extension past 1,000 components. One bad component skips all the components of that file. Files over the size limit, files past the 16 file limit and symbolic links are also reported as warnings. None of these changes the exit status or the rest of the document.
 
 An extension that has compile or install content but reports no RPM package and no fragment component also gets a warning that it builds content but reports no components. If the extension really has nothing to report, ship a fragment with an empty `components` array. The warning is then not emitted:
 
