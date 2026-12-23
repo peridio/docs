@@ -78,13 +78,14 @@ Run each one in an install step of the extension, with `$AVOCADO_BUILD_EXT_SYSRO
 
 ### ROS workspace
 
-Walks the `src` tree of a workspace for `package.xml` files and reports each package as `pkg:generic/<name>@<version>`. Pass the workspace directory as the first argument (the default is the current directory).
+Walks the `src` tree of a workspace for `package.xml` files and reports each package as `pkg:generic/<name>@<version>`. Set `workspace` in the script to your workspace directory, relative to the source directory the install script runs in. The script fails when it finds no package, so a wrong path stops the build instead of writing an empty fragment.
 
 ```bash
 set -eu
+workspace=.
 out="$AVOCADO_BUILD_EXT_SYSROOT/usr/share/avocado/sbom.d/ros-workspace.json"
 mkdir -p "$(dirname "$out")"
-python3 - "${1:-.}" "$out" <<'PY'
+python3 - "$workspace" "$out" <<'PY'
 import json, os, sys
 import xml.etree.ElementTree as ET
 
@@ -102,6 +103,8 @@ for root, _dirs, files in os.walk(os.path.join(workspace, "src")):
             "version": version,
             "purl": f"pkg:generic/{name}@{version}",
         })
+if not components:
+    sys.exit("no ROS package found under " + os.path.join(workspace, "src"))
 components.sort(key=lambda c: c["name"])
 with open(out, "w") as f:
     json.dump({"format": 1, "components": components}, f, indent=2)
