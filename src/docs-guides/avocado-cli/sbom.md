@@ -113,7 +113,7 @@ PY
 
 ### Cargo
 
-Reports the crates that come from a registry. Crates from a git repository or a local path, including the project's own, are skipped. The package URL does not name the registry, so a crate from a private registry reads as the crates.io crate of the same name. The crate license is added when `cargo metadata` has one. It lists every registry crate in the lock file, including build and development dependencies and crates for other platforms, so it can list more than the binary contains.
+Reports the crates that come from a registry. Crates from a git repository or a local path, including the project's own, are skipped. The package URL does not name the registry, so a crate from a private registry reads as the crates.io crate of the same name. The crate license is added when `cargo metadata` has one. It lists every registry crate in the lock file, including build and development dependencies and crates for other platforms, so it can list more than the binary contains. It fails when it finds no registry crate, because an empty list would switch off the warning about content with no components; if your extension really has nothing to report, ship the empty fragment yourself.
 
 ```bash
 set -eu
@@ -135,6 +135,8 @@ for pkg in metadata["packages"]:
     if pkg.get("license"):
         component["license"] = pkg["license"]
     components.append(component)
+if not components:
+    sys.exit("cargo metadata lists no registry crate")
 components.sort(key=lambda c: c["purl"])
 with open(sys.argv[1], "w") as f:
     json.dump({"format": 1, "components": components}, f, indent=2)
