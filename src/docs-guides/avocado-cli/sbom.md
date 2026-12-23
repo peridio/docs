@@ -113,7 +113,7 @@ PY
 
 ### Cargo
 
-Reports the crates that come from a registry. Packages without a `source` (the project's own crates) are skipped. The crate license is added when `cargo metadata` has one. It lists every registry crate in the lock file, including build and development dependencies and crates for other platforms, so it can list more than the binary contains.
+Reports the crates that come from a registry. Crates from a git repository or a local path, including the project's own, are skipped. The package URL does not name the registry, so a crate from a private registry reads as the crates.io crate of the same name. The crate license is added when `cargo metadata` has one. It lists every registry crate in the lock file, including build and development dependencies and crates for other platforms, so it can list more than the binary contains.
 
 ```bash
 set -eu
@@ -125,7 +125,7 @@ import json, sys
 metadata = json.load(sys.stdin)
 components = []
 for pkg in metadata["packages"]:
-    if not pkg.get("source"):
+    if not (pkg.get("source") or "").startswith(("registry+", "sparse+")):
         continue
     component = {
         "name": pkg["name"],
