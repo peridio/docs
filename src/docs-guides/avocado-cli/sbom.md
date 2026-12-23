@@ -72,7 +72,7 @@ Components that come from fragments have no RPM package key, so Connect lists th
 
 ## Example producer scripts
 
-The three scripts below are examples. They were not run against a real workspace when they were written; only the Python part of each was run, against a small hand-written input, to check that it emits JSON of the shape above. Check the output on your own project before you rely on it.
+The three scripts below are examples. They were run against small hand-made inputs, not against a real extension build. Check the output on your own project before you rely on it.
 
 Run each one in an install step of the extension, with `$AVOCADO_BUILD_EXT_SYSROOT` set. Each writes one file under `usr/share/avocado/sbom.d/`, so the three can live side by side. They need `python3` in the environment that runs the step.
 
@@ -143,27 +143,34 @@ with open(sys.argv[1], "w") as f:
 
 ### pip
 
-Reports the packages installed in the extension's own `site-packages` (the `--path` option), with the name lowercased in the package URL. A plain `pip list` would report the Python environment of the build container instead of what you installed into the extension. The script assumes your install step put the packages under `$AVOCADO_BUILD_EXT_SYSROOT/usr/lib/python3*/site-packages`; change the path if you install them elsewhere.
+Reports the packages installed in the extension's own `site-packages` directories (the `--path` option), with the name normalized the way PyPI does it: lowercase, and each run of dots, underscores and dashes becomes one dash. A plain `pip list` would report the Python environment of the build container instead of what you installed into the extension. The script assumes your install step put the packages under `$AVOCADO_BUILD_EXT_SYSROOT/usr/lib/python3*/site-packages`; change the path if you install them elsewhere. It fails when it finds no such directory or no package in them. It runs `pip list` once per directory, because one run over several directories lists each package name only once.
 
 ```bash
 set -eu
 out="$AVOCADO_BUILD_EXT_SYSROOT/usr/share/avocado/sbom.d/pip.json"
 mkdir -p "$(dirname "$out")"
-site=$(ls -d "$AVOCADO_BUILD_EXT_SYSROOT"/usr/lib/python3*/site-packages | head -n 1)
-python3 -m pip list --path "$site" --format=json | python3 -c '
-import json, sys
+sites=()
+for dir in "$AVOCADO_BUILD_EXT_SYSROOT"/usr/lib/python3*/site-packages; do
+    if [ -d "$dir" ]; then sites+=("$dir"); fi
+done
+if [ "${#sites[@]}" -eq 0 ]; then
+    echo "no site-packages under $AVOCADO_BUILD_EXT_SYSROOT/usr/lib/python3*" >&2
+    exit 1
+fi
+python3 - "$out" "${sites[@]}" <<'PY'
+import json, re, subprocess, sys
 
-packages = json.load(sys.stdin)
-components = []
-for pkg in packages:
-    name = pkg["name"].lower()
-    components.append({
-        "name": name,
-        "version": pkg["version"],
-        "purl": "pkg:pypi/%s@%s" % (name, pkg["version"]),
-    })
-components.sort(key=lambda c: c["purl"])
-with open(sys.argv[1], "w") as f:
-    json.dump({"format": 1, "components": components}, f, indent=2)
-' "$out"
+out, sites = sys.argv[1], sys.argv[2:]
+components = {}
+for site in sites:
+    command = [sys.executable, "-m", "pip", "list", "--path", site, "--format=json"]
+    for pkg in json.loads(subprocess.check_output(command)):
+        name = re.sub(r"[-_.]+", "-", pkg["name"]).lower()
+        purl = "pkg:pypi/%s@%s" % (name, pkg["version"])
+        components[purl] = {"name": name, "version": pkg["version"], "purl": purl}
+if not components:
+    sys.exit("pip found no package in " + ", ".join(sites))
+with open(out, "w") as f:
+    json.dump({"format": 1, "components": [components[p] for p in sorted(components)]}, f, indent=2)
+PY
 ```
