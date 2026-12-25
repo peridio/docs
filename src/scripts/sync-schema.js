@@ -15,6 +15,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const { fetchText, keepSnapshot } = require('./sync-fetch')
 
 const REPO = 'avocado-linux/avocado-cli'
 const SCHEMA_PATH = 'schemas/avocado-config.json'
@@ -25,18 +26,12 @@ const OUTPUT_PATH = path.resolve(__dirname, '..', 'schemas', 'avocado-config.jso
 async function latestReleaseTag() {
   const headers = { Accept: 'application/vnd.github+json' }
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`
-  const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers })
-  if (!res.ok) throw new Error(`latest release: HTTP ${res.status}`)
-  return (await res.json()).tag_name
+  const url = `https://api.github.com/repos/${REPO}/releases/latest`
+  return JSON.parse(await fetchText(url, { headers })).tag_name
 }
 
 async function fetchSchema(ref) {
-  const url = `https://raw.githubusercontent.com/${REPO}/${ref}/${SCHEMA_PATH}`
-  const res = await fetch(url)
-  // A release cut before the schema lived in avocado-cli has no such file.
-  if (res.status === 404) return null
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
-  const text = await res.text()
+  const text = await fetchText(`https://raw.githubusercontent.com/${REPO}/${ref}/${SCHEMA_PATH}`)
   JSON.parse(text)
   return text
 }
@@ -46,17 +41,14 @@ async function main() {
   try {
     const ref = REF_OVERRIDE || (await latestReleaseTag())
     const schema = await fetchSchema(ref)
-    if (schema === null) {
-      console.warn(`  ${REPO}@${ref} has no ${SCHEMA_PATH}; keeping the committed snapshot.`)
-      return
-    }
     fs.writeFileSync(OUTPUT_PATH, schema.endsWith('\n') ? schema : `${schema}\n`)
     console.log(`  Wrote the schema from ${REPO}@${ref}.`)
   } catch (err) {
-    console.warn(
-      `  Warning: could not fetch the schema (${err.message}). Keeping the committed snapshot.`
-    )
+    keepSnapshot(`could not fetch the schema (${err.message})`, 'Keeping the committed snapshot.')
   }
 }
 
-main()
+main().catch((err) => {
+  console.error(err.message)
+  process.exit(1)
+})

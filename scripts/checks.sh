@@ -12,6 +12,7 @@ npm ci
 
 npm run lint
 npm exec -- prettier --check .
+npm test
 # Field Notes share cards are committed build output. Re-render them in memory
 # and fail if any is missing, orphaned, over the size cap, or stale against its
 # note's title/description/category/artwork. Needs no build.
