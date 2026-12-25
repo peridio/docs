@@ -77,6 +77,14 @@ avocado connect deploy --runtime <RUNTIME_ID> --cohort <COHORT_ID> --activate
 
 Omit `--runtime` or `--cohort` to pick them interactively. Add `--tag <TAG>` to deploy only to devices with that tag.
 
+`avocado connect deploy` lists published runtimes only. A runtime uploaded without `--publish` stays a draft, and `deploy` reports it as not found. To upload, publish, create the deployment, and activate it in one command, pass the deploy flags to `avocado connect upload`:
+
+```bash
+avocado connect upload <RUNTIME> --version <VERSION> --publish --deploy-cohort <COHORT_ID> --deploy-activate
+```
+
+`--deploy-name` sets the deployment name and `--deploy-tag <TAG>` (repeatable) limits it to devices with that tag. If activation fails, the command prints a warning, leaves the deployment as a draft, and still exits normally. Read the final deployment status in the output, or check it in the console, before you assume the rollout started.
+
 With the API, `name`, `runtime_id`, and `cohort_id` are required:
 
 ```bash
