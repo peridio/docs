@@ -21,6 +21,6 @@
     "typecheck": "npm --prefix src run typecheck"
   },
   "engines": {
-    "node": ">=20.0"
+    "node": ">=22.12.0"
   }
 }
