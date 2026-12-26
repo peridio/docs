@@ -1,6 +1,7 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { DeckardSchema } from '../../vendor/index.esm.js'
 import '../../vendor/style.css'
+import { mergeRefSiblings } from './schemaRefs'
 
 interface SchemaDocsProps {
   schema?: object
@@ -19,7 +20,9 @@ export default function SchemaDocs({ schema, options = {} }: SchemaDocsProps) {
     ...options,
   }
 
-  if (!schema) {
+  const merged = useMemo(() => schema && mergeRefSiblings(schema), [schema])
+
+  if (!merged) {
     return (
       <div
         style={{
@@ -35,7 +38,7 @@ export default function SchemaDocs({ schema, options = {} }: SchemaDocsProps) {
 
   return (
     <div className="schema-docs-container">
-      <DeckardSchema schema={schema} options={defaultOptions} className="schema-docs" />
+      <DeckardSchema schema={merged} options={defaultOptions} className="schema-docs" />
     </div>
   )
 }
