@@ -656,9 +656,9 @@ Returned while an OS update waits for a reboot when a runtime other than the pen
 
 Returned when a runtime is in the device's rejected record. A runtime lands there when its update was rolled back or failed to roll back, or when an operator ran `avocadoctl runtime reject`. The refusal is typed so a caller such as a fleet service can tell it from a generic update failure by the error name alone and stop re-sending the runtime.
 
-| Parameter | Type     | Description                                                                     |
-| --------- | -------- | ------------------------------------------------------------------------------- |
-| `runtime` | `string` | The rejected runtime ID                                                         |
+| Parameter | Type     | Description                                                                              |
+| --------- | -------- | ---------------------------------------------------------------------------------------- |
+| `runtime` | `string` | The rejected runtime ID                                                                  |
 | `reason`  | `string` | Why it was rejected, for example the health condition that failed or the operator's text |
 
 **Trigger:** Calling `AddFromUrl`, `AddFromManifest` or `Activate` for a runtime that is rejected. `AddFromUrl` refuses as soon as the runtime manifest has been verified, before any image or OS bundle is downloaded. Nothing is written, and the active runtime is unchanged. Activating the runtime that is already active is still a no-op. Run `avocadoctl runtime unreject <id>` to clear the rejection. The check runs under the update lock, so it cannot race a concurrent apply.

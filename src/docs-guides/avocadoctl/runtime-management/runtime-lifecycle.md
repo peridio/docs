@@ -30,21 +30,22 @@ A runtime that needs no OS change and whose manifest declares a `health` section
 
 1. Before it switches the active runtime, avocadoctl writes a `pending-update.json` marker of kind `runtime` in phase `trial`. The marker names the new runtime and the previously active one.
 2. It activates the runtime, which merges its extensions without a reboot.
-3. It asks systemd to start the health gate unit and does not wait for the result. The gate (`avocadoctl update health-check`) evaluates the declared conditions with the same settle delay, deadline, units, commands and network checks it uses for an OS update.
+3. When the extension refresh has ended, it asks systemd to start the health gate unit and does not wait for the result. The gate does not start earlier, because until then the services of the replaced runtime are still running. A failed refresh fails the trial. The gate (`avocadoctl update health-check`) evaluates the declared conditions with the same settle delay, deadline, units, commands and network checks it uses for an OS update.
 
 When the conditions pass, the marker is removed and the outcome `verified` is recorded with kind `runtime`. When the image has no enabled gate unit, or its state cannot be read, the runtime is activated without a trial and the outcome is `verified` with the note `gate unavailable`.
 
 When a condition fails, the previous runtime is re-activated and its extensions are refreshed. No reboot happens, because no OS change is involved. The outcome `rolled_back` records the failing condition as the reason, the failed runtime is added to the rejected record, and the marker is removed. Two cases end differently:
 
 - The previous runtime's directory is gone: the failed runtime stays active and the outcome is `failed_no_rollback`.
-- Re-activating the previous runtime fails: the outcome is `rollback_failed`, with the reason `<failing condition>; rollback failed: <error>`.
+- Re-activating the previous runtime or refreshing its extensions fails: the outcome is `rollback_failed`, with the reason `<failing condition>; rollback failed: <error>`.
 
 Both also reject the failed runtime. A reboot during the trial does not decide it: the boot pass leaves the marker alone and the gate decides the trial after the boot, with its deadline counted from its own start.
 
 While a runtime is in its trial:
 
 - Every OS apply and every add or activation of another runtime is refused with an error that says a runtime is in its health trial and names it. Nothing is written.
-- Adding or activating the trial runtime itself succeeds and writes nothing.
+- Adding or activating the trial runtime again refreshes its extensions again and then starts the health gate. This recovers a trial that was cut short before its gate started. While the refresh or the gate is still running, the request succeeds and changes nothing.
+- `avocadoctl runtime remove` refuses the trial runtime and the previous runtime.
 - Garbage collection keeps the trial runtime and the previous runtime, whatever the retention setting.
 
 While an OS update is in its trial, a runtime update that needs no OS change and declares `health` is refused with the existing trial error. A runtime update without `health` proceeds as before.
@@ -53,7 +54,7 @@ While an OS update is in its trial, a runtime update that needs no OS change and
 
 avocadoctl keeps a record of rejected runtimes in `/var/lib/avocado/rejected-runtimes.json`. Each entry holds the runtime id, the reason, the `update_id` when there is one, and the time. The record survives reboots, keeps the 32 most recent entries, and is written atomically. A record that cannot be read is treated as empty and a warning names the file, so a damaged record never blocks updates.
 
-A runtime is rejected when its update is recorded as `rolled_back`, `rollback_failed` or `failed_no_rollback`, for an OS update or a runtime trial. The rejection is written before the reboot or the return. A `verified`, `commit_failed` or `interrupted` outcome does not reject the runtime. An operator can also reject a runtime:
+A runtime is rejected when its update is recorded as `rolled_back`, `rollback_failed` or `failed_no_rollback`, for an OS update or a runtime trial. The exception is a `rolled_back` with the note `commit failed`, where only a commit action failed. The rejection is written before the reboot or the return. A `verified`, `commit_failed` or `interrupted` outcome does not reject the runtime. An operator can also reject a runtime:
 
 ```bash
 avocadoctl runtime reject <id> [--reason <text>]
