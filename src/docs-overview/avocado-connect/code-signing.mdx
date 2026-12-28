@@ -40,6 +40,16 @@ avocado connect keys approve <ROOT_KEYID>
 avocado connect trust promote-root --key <ROOT_KEY_NAME>
 ```
 
+### Root of trust lifetime
+
+At level 0, Connect creates your organization's root of trust when the organization is created. That `root.json` is valid for one year (365 days) from creation.
+
+A device holds the root it received when it claimed or reclaimed, and takes a new one only at the next claim or reclaim. Connect adding a newer root chain to your deployments does not change the root a device already holds.
+
+To read the expiry a device holds, run `avocadoctl root-authority` on the device, or call the `org.avocado.RootAuthority.Show` Varlink method, which returns the root `version` and its `expires` timestamp (ISO 8601). See the [`avocadoctl root-authority`](/developer-reference/avocadoctl/commands) command and the [org.avocado.RootAuthority](/developer-reference/avocadoctl/varlink-api/org-avocado-root-authority) interface.
+
+By default `avocadoctl` only logs a warning when the root has expired and continues the update. This default comes from the `expiry` setting under `[avocado.update]`, which is not in `avocadoctl` v0.15.0 or earlier: those releases do not read the expiry at all. The setting also accepts `enforce-timestamp` and `off`.
+
 ## Check your signing status
 
 ```bash
