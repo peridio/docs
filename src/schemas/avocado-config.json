@@ -18,7 +18,7 @@
       "title": "Source date epoch",
       "type": "integer",
       "minimum": 0,
-      "description": "Fixed Unix timestamp for reproducible images: extension images (mkfs.erofs -T, and mksquashfs through SOURCE_DATE_EPOCH), rootfs erofs images and initramfs file mtimes. Treated as 0 when unset. When set, it is also exported as SOURCE_DATE_EPOCH to rootfs and initramfs builds.",
+      "description": "Fixed Unix timestamp for reproducible images: extension images (mkfs.erofs -T, and mksquashfs through SOURCE_DATE_EPOCH), rootfs erofs images and initramfs file mtimes. It also fixes the build time and file times of SDK package RPMs (avocado sdk package). Treated as 0 when unset for images; SDK package RPMs keep their natural times when unset. When set, it is also exported as SOURCE_DATE_EPOCH to rootfs, initramfs and SDK package builds.",
       "examples": [
         1700000000,
         0
@@ -133,7 +133,8 @@
                 "then": {
                   "properties": {
                     "recovery": {
-                      "pattern": "\\S"
+                      "pattern": "\\S",
+                      "x-avocado-pattern-message": "must not be blank when 'hardware' is 'none'"
                     }
                   },
                   "required": [
@@ -400,6 +401,10 @@
           "type": "boolean",
           "description": "Run the container privileged."
         },
+        "live_devices": {
+          "type": "boolean",
+          "description": "Bind the host's /dev live into the container, so a device that appears or changes identity after the container starts (a board re-enumerating out of USB recovery, its later mass-storage export) is still visible. Off by default. Only accepted in a provision profile, not under 'sdk.container'. Adds '--privileged' unless 'privileged' is set, since Docker denies opening block and USB devices otherwise. false removes a '/dev:/dev' mount set in 'container_args', written as '-v' or '--mount'. A hub-scoped run (AVOCADO_USB_VIEW set) refuses a profile that sets it."
+        },
         "network_mode": {
           "type": "string",
           "description": "Network the container joins.",
@@ -519,6 +524,16 @@
               "ros2-jazzy"
             ]
           ]
+        },
+        "org": {
+          "title": "Organization",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "x-avocado-pattern-message": "must be one path segment of letters, digits, '.', '_' and '-' that starts with a letter or digit (it is part of the feed URL)",
+          "description": "Take the whole distro (SDK and target repositories) from this organization's private feed instead of Avocado's public one. The CLI gets a short-lived feed token from Connect (your login, or AVOCADO_CONNECT_TOKEN in CI) and sends it to every distro repository. Omit for the public feed. Can be overridden with the AVOCADO_DISTRO_ORG environment variable.",
+          "examples": [
+            "019ebcb3-0000-7000-8000-000000000000"
+          ]
         }
       },
       "patternProperties": {
@@ -574,7 +589,7 @@
         },
         "org": {
           "type": "string",
-          "description": "Peridio Connect organization whose private feed this is. The URL and credential come from the logged-in Connect profile, so 'username' and 'password' are not allowed with it."
+          "description": "Peridio Connect organization whose private feed this is. The URL and credential come from the logged-in Connect profile, so 'username' and 'password' are not allowed with it. An org feed also reads the extension repository of its channel as a second repository named '<name>-ext', so 'repos' cannot define that name. The feed is pinned in avocado.lock to the latest snapshot of its channel the first time it is used, and a channel that serves no snapshot pointer is refused. A channel has 'target/<machine>-ext' and a snapshot pointer only for the machines it was rendered for, and the extension repository is required, so a project that builds more than one target must scope each org feed to the targets its channel serves with 'targets'."
         },
         "path": {
           "type": "string",
@@ -609,7 +624,7 @@
         },
         "targets": {
           "$ref": "#/definitions/stringList",
-          "description": "Targets this feed applies to. Applies to every target when omitted."
+          "description": "Targets this feed applies to. Applies to every target when omitted. An 'org' feed that is not scoped here is read for every target, and its channel only serves the machines it was rendered for."
         },
         "stages": {
           "type": "array",
@@ -777,7 +792,11 @@
           "$ref": "#/definitions/containerArgs"
         },
         "container": {
-          "$ref": "#/definitions/containerConfig"
+          "$ref": "#/definitions/containerConfig",
+          "properties": {
+            "live_devices": false
+          },
+          "description": "Container settings for every SDK container. 'live_devices' is not accepted here; set it on a provision profile."
         },
         "disable_weak_dependencies": {
           "title": "Disable weak dependencies",
@@ -1100,7 +1119,7 @@
           "items": {
             "$ref": "#/definitions/varFileMapping"
           },
-          "description": "Static files to copy from the source directory onto the var partition at build time. Each entry maps a source path (relative to src_dir) to a destination path on the var partition. Directories are copied recursively. The dest for a directory should end with /.",
+          "description": "Static files to copy from the source directory onto the var partition. 'avocado build' stages them and 'avocado provision' writes them into the var partition image. Each entry maps a source path (relative to src_dir) to a destination path on the var partition. Directories are copied recursively. The dest for a directory should end with /.",
           "examples": [
             [
               {
@@ -1249,7 +1268,7 @@
     "varFileMapping": {
       "title": "Var file mapping",
       "type": "object",
-      "description": "A source-to-destination mapping for seeding static files onto the var partition at build time.",
+      "description": "A source-to-destination mapping for seeding static files onto the var partition at provision time.",
       "properties": {
         "source": {
           "type": "string",
@@ -1318,7 +1337,8 @@
       "if": {
         "properties": {
           "fit_key": {
-            "pattern": "\\S"
+            "pattern": "\\S",
+            "x-avocado-pattern-message": "must not be blank"
           }
         },
         "required": [
@@ -2175,7 +2195,7 @@
         "enable_services": {
           "title": "Enable services",
           "$ref": "#/definitions/stringList",
-          "description": "List of systemd services to enable when the extension is active. Services must be available in the extension or base system.",
+          "description": "List of systemd units to enable when the extension is active. The build links each unit into the .wants or .requires directory of every target that WantedBy= or RequiredBy= gives in its [Install] section, read from the unit and its drop-ins (for example usr/lib/systemd/system/<unit>.d/install.conf). The extension must ship the unit, under /etc/systemd/system or /usr/lib/systemd/system. For a template instance such as foo@bar.service, it must ship the template foo@.service. Units that only the rootfs provides are not supported yet, and the build fails if you list one.",
           "examples": [
             [
               "sshd.socket",
@@ -2188,7 +2208,8 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^ *[A-Za-z0-9_][A-Za-z0-9_-]*( +[^\\s\"-][^\\s\"]*)* *$"
+            "pattern": "^ *[A-Za-z0-9_][A-Za-z0-9_-]*( +[^\\s\"-][^\\s\"]*)* *$",
+            "x-avocado-pattern-message": "must be a module name of letters, digits, '_' and '-' that does not start with '-', optionally followed by space-separated parameters such as param=value; a parameter may not start with '-' or hold double quotes"
           },
           "description": "Kernel modules to load when the extension is active, each a module name optionally followed by parameters such as 'param=value'. Parameters may not start with '-' or hold double quotes. Modules must be available in the kernel or provided by the extension. The extension must build a sysext.",
           "examples": [
@@ -2202,7 +2223,8 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^[^\\r\\n\"]*$"
+            "pattern": "^[^\\r\\n\"]*$",
+            "x-avocado-pattern-message": "must be one command on one line, without double quotes"
           },
           "description": "Commands run when the extension is merged. Each item is one command on one line, run without a shell, so it may not hold double quotes."
         },
@@ -2210,7 +2232,8 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^[^\\r\\n\"]*$"
+            "pattern": "^[^\\r\\n\"]*$",
+            "x-avocado-pattern-message": "must be one command on one line, without double quotes"
           },
           "description": "Commands run when the extension is unmerged. Each item is one command on one line, run without a shell, so it may not hold double quotes."
         },
@@ -2286,7 +2309,7 @@
           "items": {
             "$ref": "#/definitions/dockerImageRef"
           },
-          "description": "Docker images to pull and pre-cache onto the var partition at build time. When declared, the CLI automatically adds --privileged to the SDK container args and runs a temporary dockerd to pull images for the target architecture. Requires var_files to exclude var/lib/docker/** from the .raw image.",
+          "description": "Docker images to pull and pre-cache onto the var partition at provision time. Provisioning runs a temporary dockerd in the SDK container to pull images for the target architecture. The provision container needs --privileged, which the default sdk.container_args includes. Requires var_files to exclude var/lib/docker/** from the .raw image.",
           "examples": [
             [
               {
@@ -2327,7 +2350,8 @@
           "items": {
             "type": "string",
             "minLength": 3,
-            "pattern": "^[A-Za-z_][A-Za-z0-9_]*=.*$"
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*=.*$",
+            "x-avocado-pattern-message": "must be one key=value line, such as dtparam=i2c_arm=on, whose key is letters, digits and '_' and does not start with a digit"
           }
         },
         "stone_include_paths": {
@@ -2666,7 +2690,8 @@
           "type": "object",
           "description": "What each of the Rubicon's pins is wired to on this target (ssr1: \"REC button\"), shown beside the pin by `avocado rubicon show` and in a hub's job log. Extensions contribute it with their run profiles; the project wins per pin.",
           "propertyNames": {
-            "pattern": "^[a-z][a-z0-9]*$"
+            "pattern": "^[a-z][a-z0-9]*$",
+            "x-avocado-pattern-message": "must be a Rubicon pin name: lowercase letters and digits, starting with a letter, such as ssr1"
           },
           "additionalProperties": {
             "type": "string"
@@ -2687,6 +2712,7 @@
             "additionalProperties": {
               "type": "string",
               "pattern": "^la([0-9]|1[0-5])$",
+              "x-avocado-pattern-message": "must be a logic-analyzer channel, la0 to la15",
               "description": "The channel carrying this signal."
             }
           }
@@ -2704,7 +2730,8 @@
           "description": "Switch Rubicon outputs (power, ssr1…, od1…) on or off. What each is wired to is the target's business.",
           "propertyNames": {
             "type": "string",
-            "pattern": "^[a-z]+[0-9]*$"
+            "pattern": "^[a-z]+[0-9]*$",
+            "x-avocado-pattern-message": "must be a Rubicon output name: lowercase letters, optionally followed by digits, such as power or ssr1"
           },
           "additionalProperties": {
             "enum": [
@@ -2718,7 +2745,8 @@
           "description": "Turn outputs on for this many milliseconds, then off (a button press).",
           "propertyNames": {
             "type": "string",
-            "pattern": "^[a-z]+[0-9]*$"
+            "pattern": "^[a-z]+[0-9]*$",
+            "x-avocado-pattern-message": "must be a Rubicon output name: lowercase letters, optionally followed by digits, such as power or ssr1"
           },
           "additionalProperties": {
             "type": "integer",
@@ -2754,7 +2782,8 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^([0-9a-fA-F]{4}:([0-9a-fA-F]{4}|\\*)|\\*)$"
+            "pattern": "^([0-9a-fA-F]{4}:([0-9a-fA-F]{4}|\\*)|\\*)$",
+            "x-avocado-pattern-message": "must be a USB id: vvvv:pppp of four hex digits each, vvvv:* for any product, or * for every device"
           },
           "description": "Keep the board's USB devices with these ids (vvvv:pppp, vvvv:* for any product, or * for every device on the board's USB port) attached to the hub for the rest of the job."
         },
@@ -2763,7 +2792,8 @@
           "properties": {
             "id": {
               "type": "string",
-              "pattern": "^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}$"
+              "pattern": "^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}$",
+              "x-avocado-pattern-message": "must be a USB id: vvvv:pppp, four hex digits each, such as 0483:df11"
             },
             "timeout_s": {
               "type": "integer",
@@ -2823,7 +2853,8 @@
           "properties": {
             "id": {
               "type": "string",
-              "pattern": "^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}$"
+              "pattern": "^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}$",
+              "x-avocado-pattern-message": "must be a USB id: vvvv:pppp, four hex digits each, such as 0483:df11"
             },
             "run": {
               "type": "array",

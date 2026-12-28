@@ -16,6 +16,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const { fetchText, keepSnapshot } = require('./sync-fetch')
 
 const FEED_URL =
   process.env.AVOCADO_TARGETS_FEED_URL || 'https://repo.avocadolinux.org/2024/edge/targets.json'
@@ -70,14 +71,15 @@ function minimalEntry(slug) {
 
 async function fetchFeedSlugs() {
   try {
-    const res = await fetch(FEED_URL)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const json = await res.json()
-    return Object.keys(json)
+    const slugs = Object.keys(JSON.parse(await fetchText(FEED_URL)))
+    if (slugs.every((s) => ARCH_BUCKETS.test(s))) {
+      throw new Error(`${FEED_URL} lists no hardware targets`)
+    }
+    return slugs
   } catch (err) {
-    console.warn(
-      `  Warning: could not fetch target feed (${FEED_URL}): ${err.message}. ` +
-        `Falling back to local metadata only.`
+    keepSnapshot(
+      `could not use the target feed (${err.message})`,
+      'Falling back to local metadata only.'
     )
     return null
   }
@@ -135,4 +137,7 @@ async function main() {
   )
 }
 
-main()
+main().catch((err) => {
+  console.error(err.message)
+  process.exit(1)
+})

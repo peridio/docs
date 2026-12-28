@@ -1024,7 +1024,7 @@
           "profile": "usb",
           "media": "USB drive",
           "autoMount": true,
-          "command": "avocado provision -r dev --profile usb",
+          "command": "avocado provision dev --profile usb",
           "bootInstructions": "Insert the USB drive into the device and boot from USB via UEFI."
         }
       ]

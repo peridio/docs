@@ -82,7 +82,6 @@ flowchart TD
     %% BOTH arrows that leave your host are thickened. The callout above tells
     %% the reader to look for two network hops, so a figure that emphasises one
     %% of them contradicts the text it illustrates.
-    %%
     %% Styled by edge id (`e_notify@-->`) rather than `linkStyle N`: link indices
     %% are positional over declaration order, so adding an arrow anywhere above
     %% silently moves the styling onto a different edge - and the diagram still
