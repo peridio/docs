@@ -94,7 +94,7 @@ After a device installs a runtime, it reports how the update ended, and the depl
 
 - **Verified**: the device committed the update. This means that a health check passed only when the runtime declares [`health`](/developer-reference/avocado-cli/configuration#update-health) and the image can run the check. When the image cannot, `avocadoctl update status` on the device shows the note `gate unavailable`.
 - **Verifying**: the device is running the runtime on trial and has not yet reported a result. Connect does not mark the device as applied until the trial passes.
-- **Rolled back**: the device undid the update and returned to the previous runtime. A failed health check is one cause. Others are a booted OS that does not match the update and a commit action that failed. The reason says which.
+- **Rolled back**: the device undid the update and returned to the previous runtime. A failed health check is one cause. Others are extensions that could not be refreshed, a booted OS that does not match the update, and a commit action that failed. The reason says which.
 - **Rejected**: the device refused the runtime and will not try it again.
 - **Failed**: the update did not complete, for example it was interrupted, the rollback failed, or no rollback was possible.
 
