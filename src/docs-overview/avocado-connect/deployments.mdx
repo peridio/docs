@@ -92,15 +92,15 @@ A new deployment starts as a `draft`. The response includes its `id`, `status`, 
 
 After a device installs a runtime, it reports how the update ended, and the deployment's **Rollout** tab shows it for each device, with the reason when the device gave one:
 
-- **Verified**: the device booted the runtime and it passed its health check.
+- **Verified**: the device committed the update. This means that a health check passed only when the runtime declares [`health`](/developer-reference/avocado-cli/configuration#update-health) and the image can run the check. When the image cannot, `avocadoctl update status` on the device shows the note `gate unavailable`.
 - **Verifying**: the device is running the runtime on trial and has not yet reported a result. Connect does not mark the device as applied until the trial passes.
-- **Rolled back**: the update booted but failed its health check, so the device returned to the previous runtime.
+- **Rolled back**: the device undid the update and returned to the previous runtime. A failed health check is one cause. Others are a booted OS that does not match the update and a commit action that failed. The reason says which.
 - **Rejected**: the device refused the runtime and will not try it again.
-- **Failed**: the update did not complete, for example the commit failed, the update was interrupted, or no rollback was possible.
+- **Failed**: the update did not complete, for example it was interrupted, the rollback failed, or no rollback was possible.
 
 The deployment API returns the same information for each device as `disposition`, `outcome`, `outcome_reason`, and `outcome_recorded_at`, and the rollout summary counts verified, verifying, and failed devices separately from pending and applied ones.
 
-A device that rolled back, was rejected, or failed is not sent the runtime again by that deployment, whether it reconnects or the periodic re-send runs. A rejected runtime is retried only by deploying a new runtime id, or by running `avocadoctl runtime unreject` on the device.
+A device that rolled back, was rejected, or failed is not sent the runtime again by that deployment, whether it reconnects, the periodic re-send runs, or you resume the deployment. Running `avocadoctl runtime unreject` on the device clears only the device's own rejection, not the failure that the deployment recorded. To retry the same runtime, clear the rejection first, then run `avocadoctl runtime activate` on the device or create a new deployment. A deployment of a new runtime id needs no `unreject`.
 
 A deployment with a failed device is never completed automatically, even when every other device has applied. Complete or cancel it yourself once you have decided what to do.
 
@@ -111,8 +111,8 @@ Set a failure threshold to stop a bad rollout before it spreads. When the number
 Set the threshold when you create the deployment:
 
 - **Console**: enter a whole number of at least 1 in **Pause after failures** on the New Deployment form. Leave it empty for no threshold.
-- **CLI**: pass `--max-failures <N>` to `avocado connect deploy`, or `--deploy-max-failures <N>` to `avocado connect upload` when the upload also creates a deployment. Both refuse a value below 1 before contacting the server.
-- **API**: send `max_failures` (an integer of at least 1) in the deployment object. The deployment response returns `max_failures` and `halt_reason`.
+- **CLI**: pass `--max-failures <N>` to `avocado connect deploy`, or `--deploy-max-failures <N>` to `avocado connect upload` when the upload also creates a deployment. Both accept 1 to 1000000 and refuse any other value before contacting the server. If Connect does not return the limit with the new deployment, the command fails and leaves the deployment in draft. Delete that draft, because activating it would not apply the limit.
+- **API**: send `max_failures` (an integer from 1 to 1000000) in the deployment object. The deployment response returns `max_failures` and `halt_reason`.
 
 ```bash
 avocado connect deploy --runtime <RUNTIME_ID> --cohort <COHORT_ID> --max-failures 2 --activate
