@@ -521,17 +521,23 @@ runtimes:
 
 ### `health` fields
 
-| Field              | Default | Description                                                                                                                                              |
-| ------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `units`            | none    | Systemd units that must report `active`. At most 16. A `Type=oneshot` unit reads `active` only with `RemainAfterExit=yes`.                               |
-| `commands`         | none    | Commands as argument lists, the first item the program. Each must exit 0. At most 16, none empty.                                                        |
-| `network`          | `none`  | `none` or `default-route`. `default-route` also requires a default route.                                                                                |
-| `settle_seconds`   | `10`    | Seconds to wait after boot before the first check.                                                                                                       |
-| `deadline_seconds` | `300`   | Seconds after boot by which every condition must hold, between 30 and 3600. Must be at least 30 more than `settle_seconds`, which counts inside the deadline. |
+| Field              | Default | Description                                                                                                                                                                                  |
+| ------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `units`            | none    | Systemd units that must report `active`. At most 16. A `Type=oneshot` unit reads `active` only with `RemainAfterExit=yes`.                                                                   |
+| `commands`         | none    | Commands as argument lists, the first item the program. Each must exit 0. At most 16, none empty.                                                                                            |
+| `network`          | `none`  | `none` or `default-route`. `default-route` also requires a default route.                                                                                                                    |
+| `settle_seconds`   | `10`    | Seconds to wait before the first check, counted from the start of the health check, not from boot.                                                                                           |
+| `deadline_seconds` | `300`   | Seconds from the start of the health check by which every condition must hold, between 30 and 3600. The settle delay counts inside it, so it must be at least 30 more than `settle_seconds`. |
 
 Declare at least one of `units`, `commands` or `network: default-route`; a block with no condition is refused. Unit names use letters, digits and `: - _ . @ \`, are at most 255 characters, and a template unit needs an instance (`getty@tty1.service`, not `getty@.service`). `avocado build` refuses a block outside these limits and an unknown key, and names the runtime and the key.
 
 When the stone manifest for the board also declares update health, the runtime build merges the two: units and commands are combined (the stone entries first, no duplicates, at most 16 of each in total), `network` is `default-route` if either asks, and `settle_seconds` and `deadline_seconds` take the larger value.
+
+:::warning
+
+On a board that takes OS updates, the block is part of the OS bundle. Adding, editing or removing it makes the next update an OS update, even when the OS did not change: each device downloads the bundle, writes the other slot and reboots. On a board whose stone manifest has no `update` section, the block goes into the runtime manifest only.
+
+:::
 
 ## Var partition configuration
 
