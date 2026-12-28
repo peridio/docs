@@ -30,21 +30,21 @@ A runtime that needs no OS change and whose manifest declares a `health` section
 
 1. Before it switches the active runtime, avocadoctl writes a `pending-update.json` marker of kind `runtime` in phase `trial`. The marker names the new runtime and the previously active one.
 2. It activates the runtime, which merges its extensions without a reboot.
-3. When the extension refresh has ended, it asks systemd to start the health gate unit and does not wait for the result. The gate does not start earlier, because until then the services of the replaced runtime are still running. A failed refresh fails the trial. The gate (`avocadoctl update health-check`) evaluates the declared conditions with the same settle delay, deadline, units, commands and network checks it uses for an OS update.
+3. When the extension refresh returns, whether it succeeded or failed, it asks systemd to start the health gate unit and does not wait for the result. The gate does not start earlier, because until then the services of the replaced runtime are still running. After a successful refresh, the gate (`avocadoctl update health-check`) evaluates the declared conditions with the same settle delay, deadline, units, commands and network checks it uses for an OS update. After a failed refresh, it fails the trial without checking any condition. If avocadoctl cannot store the refresh error in the marker, it does not start the gate and the trial stays open.
 
 When the conditions pass, the marker is removed and the outcome `verified` is recorded with kind `runtime`. When the image has no enabled gate unit, or its state cannot be read, the runtime is activated without a trial and the outcome is `verified` with the note `gate unavailable`.
 
-When a condition fails, the previous runtime is re-activated and its extensions are refreshed. No reboot happens, because no OS change is involved. The outcome `rolled_back` records the failing condition as the reason, the failed runtime is added to the rejected record, and the marker is removed. Two cases end differently:
+When a condition or the extension refresh fails, the previous runtime is re-activated and its extensions are refreshed. No reboot happens, because no OS change is involved. The outcome `rolled_back` records the reason, which is the failing condition or `extension refresh failed: <error>`. The failed runtime is added to the rejected record, and the marker is removed. Two cases end differently:
 
 - The previous runtime's directory is gone: the failed runtime stays active and the outcome is `failed_no_rollback`.
-- Re-activating the previous runtime or refreshing its extensions fails: the outcome is `rollback_failed`, with the reason `<failing condition>; rollback failed: <error>`.
+- Re-activating the previous runtime or refreshing its extensions fails: the outcome is `rollback_failed`, with the reason `<why the trial failed>; rollback failed: <error>`.
 
 Both also reject the failed runtime. A reboot during the trial does not decide it: the boot pass leaves the marker alone and the gate decides the trial after the boot, with its deadline counted from its own start.
 
 While a runtime is in its trial:
 
 - Every OS apply and every add or activation of another runtime is refused with an error that says a runtime is in its health trial and names it. Nothing is written.
-- Adding or activating the trial runtime again refreshes its extensions again and then starts the health gate. This recovers a trial that was cut short before its gate started. While the refresh or the gate is still running, the request succeeds and changes nothing.
+- Adding or activating the trial runtime again refreshes its extensions again and then starts the health gate. This recovers a trial that was cut short before its gate started, and the result of the new refresh replaces the earlier one in the marker. While the refresh or the gate is still running, the request succeeds and changes nothing.
 - `avocadoctl runtime remove` refuses the trial runtime and the previous runtime.
 - Garbage collection keeps the trial runtime and the previous runtime, whatever the retention setting.
 
