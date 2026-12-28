@@ -680,7 +680,7 @@ avocadoctl runtime reject [OPTIONS] <ID>
 | ----------------- | ------------------------------------------------------------------------------------ |
 | `--reason <TEXT>` | Why the runtime is rejected. Default `rejected by operator`; cut to 1024 characters. |
 
-The rejected record keeps the 32 most recent entries and survives a reboot. A rolled back or failed update adds its runtime to the same record.
+The rejected record keeps the 32 most recent entries and survives a reboot. An update that ends as `rolled_back`, `rollback_failed` or `failed_no_rollback` adds its runtime to the same record, except a `rolled_back` with the note `commit failed`. A `commit_failed` or `interrupted` update does not.
 
 #### Examples
 
@@ -696,7 +696,9 @@ avocadoctl runtime reject a1b2c3d4e5f6
 
 ### `avocadoctl runtime unreject`
 
-Removes a runtime from the rejected record, so it can be added or activated again. Clear a rejection and let Connect re-send the runtime to retry it. The ID can be a full runtime ID or a prefix that matches exactly one rejected runtime. The command changes nothing else: it does not add, activate or record an outcome. When the runtime is not rejected, it exits 0 and prints that it was not rejected. It runs under the update lock, like `runtime reject`.
+Removes a runtime from the rejected record, so it can be added or activated again. The ID can be a full runtime ID or a prefix that matches exactly one rejected runtime. The command changes nothing else: it does not add, activate or record an outcome. When the runtime is not rejected, it exits 0 and prints that it was not rejected. It runs under the update lock, like `runtime reject`.
+
+Clearing a rejection does not make Connect send the runtime again: the deployment that failed on this device keeps skipping it. To retry, activate the runtime on the device if it is still there, or create a new deployment.
 
 ```
 avocadoctl runtime unreject <ID>
@@ -711,8 +713,9 @@ avocadoctl runtime unreject <ID>
 #### Examples
 
 ```bash
-# Clear the rejection, then let the runtime be sent again
+# Clear the rejection, then retry the runtime on the device
 avocadoctl runtime unreject a1b2
+avocadoctl runtime activate a1b2
 ```
 
 ---
@@ -727,11 +730,11 @@ Shows the outcome of the last update, whether an OS update or a runtime update. 
 avocadoctl update status [--output json]
 ```
 
-The JSON object is the recorded outcome. `outcome` is one of `verified`, `commit_failed`, `rolled_back`, `rollback_failed`, `interrupted`, `failed_no_rollback` or `rejected`. With it come `reason`, `note`, `os_build_id`, `previous_slot`, `new_slot`, `recorded_at_unix` and `boot_id`, and, when the update has them, `update_id`, `runtime_id`, `previous_runtime_id` and `kind` (`os` or `runtime`). When no outcome has been recorded, the object is `{"outcome":null}`. A record that cannot be read fails the command with a message naming the file.
+The JSON object is the recorded outcome. `outcome` is one of `verified`, `commit_failed`, `rolled_back`, `rollback_failed`, `interrupted`, `failed_no_rollback` or `rejected`. With it come `reason`, `note`, `os_build_id`, `previous_slot`, `new_slot`, `recorded_at_unix` and `boot_id`, and, when the update has them, `update_id`, `deployment_id`, `runtime_id`, `previous_runtime_id` and `kind` (`os` or `runtime`). `deployment_id` names the Connect deployment that caused the update. It is present when the signed update metadata carries one, and absent for an activation or a rejection made on the device. When no outcome has been recorded, the object is `{"outcome":null}`. A record that cannot be read fails the command with a message naming the file.
 
 Two keys are added when they apply:
 
-- `trial`: present while an update is in its health trial. It holds `runtime_id` and `update_id` (each only when known) and `kind`. It shows beside the previous outcome, which stays until the trial ends.
+- `trial`: present while an update is in its health trial. It holds `runtime_id`, `update_id` and `deployment_id` (each only when known) and `kind`. It shows beside the previous outcome, which stays until the trial ends.
 - `rejected`: present when at least one runtime is rejected. It is an array, oldest first, of entries with `runtime_id`, `reason`, `rejected_at_unix` and, when there is one, `update_id`.
 
 ```json
