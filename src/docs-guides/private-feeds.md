@@ -7,7 +7,7 @@ copy_markdown: true
 
 # Private Feeds
 
-A private feed is a package channel that belongs to one organization. You publish an extension into it with the Avocado CLI, and only projects that authenticate as that organization read it. The public feeds described in [Package Feeds](/developer-reference/package-feeds) are unchanged. To have Peridio build a whole distro feed from your layer repository, see [Onboard a Private Feed](/developer-reference/private-feed-onboarding).
+A private feed is a package channel that belongs to one organization. You publish an extension into it with the Avocado CLI, and only projects that authenticate as that organization read it, unless Peridio [grants another organization access](#sharing-a-package-with-another-organization). The public feeds described in [Package Feeds](/developer-reference/package-feeds) are unchanged. To have Peridio build a whole distro feed from your layer repository, see [Onboard a Private Feed](/developer-reference/private-feed-onboarding).
 
 This page needs avocado-cli 1.3.0-rc.1 or later. Older CLIs have no `--private-channel` flag, do not read `distro.org`, do not pin an `org:` feed, and do not read the feed's `-ext` repository.
 
@@ -134,6 +134,28 @@ Things you may see:
 ### Older CLIs
 
 A project that holds an `org:` pin is written as lock version 9, which avocado-cli 1.2.0 refuses on the commands that load the lock, with `Lock file version 9 is newer than supported version 8`. 1.2.0's `sdk dnf` and `sdk run` print that error as an info line and carry on, reading the org feed from the head of the channel instead of the pin. A project that uses `distro.org` stays at lock version 8 unless it also pins an `org:` feed, and an older CLI does not read the key, so for `distro.org` alone the lock gives no protection. Set `cli_requirement` to a release that supports the feature, so older CLIs stop at load.
+
+## Sharing a package with another organization
+
+Another organization can install a package from your feed without you publishing it a second time. Peridio sets this up for you. There is no API or command for it that you run yourself.
+
+Listing a package in another organization's feed is not switched on yet. Until it is, a grant gives that organization read access to your channel and nothing more.
+
+To share a package, ask Peridio and give:
+
+- the extension name, version, release and channel;
+- the organization that should receive it;
+- your confirmation that you have the right to share this content.
+
+You are responsible for that right. The receiving organization is responsible for its own agreement with any vendor whose software the package contains.
+
+**A grant opens the whole channel.** The receiving organization can read every package and all metadata in the channel you grant, not only the package you asked to share. Publish what you share into a channel that holds nothing else it should not see.
+
+Once a share is active, the package appears in the receiving organization's own private feed. The file is stored once and stays in the owner's storage. It does not appear before the share is active.
+
+While another organization's feed lists the package, the stored file is kept, even if the package is removed from your channel. A forced retraction is the exception: Peridio can make one when a package has to be withdrawn, and installs that still name the file then fail.
+
+To end a share, ask Peridio to withdraw it and then to revoke the grant. Peridio carries out the withdrawal, and it shows as withdrawn after a short while, not instantly. A revoke does not withdraw the share by itself. After a revoke, a feed token that was already issued keeps working until it expires, up to 4 hours. After that, installs of the shared package from the other organization fail with 403.
 
 ## CI login
 
