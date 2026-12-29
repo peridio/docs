@@ -79,7 +79,7 @@ The `runtime_id` field identifies which runtime to activate after successful ver
 
 ### 9. Reboot
 
-The system must be rebooted to boot into the new OS image on the inactive slot.
+The device must reboot to boot into the new OS image on the inactive slot. The command line asks `Reboot now? [y/N]` on a terminal under either setting, and on `y` the `avocadoctl` process itself runs `reboot`. Without a terminal, `reboot = "auto"` (the default) reboots the device by itself, as on the daemon path, and `reboot = "manual"` keeps the device running until the operator reboots. The setting is read from the configuration file when the update is applied, so a confext can change it with no daemon restart; an invalid value is treated as `manual` for that update and logged once in the daemon journal. The `--reboot` and `--no-reboot` flags on `runtime add` and `runtime activate` override both, and reach the daemon as the optional `reboot` input of `AddFromUrl` and `Activate`. When the reply carries `rebootRequired`, the command prints `OS update applied. A reboot is pending; reboot to activate the new OS.` Until the reboot, the update is in the pending reboot state: an extension merge or a restart of the daemon leaves it alone, another runtime cannot be added from a URL or a manifest or activated, and the pending runtime and the one it replaces cannot be removed (`RebootPending`).
 
 ### 10. Post-Boot Verification
 
